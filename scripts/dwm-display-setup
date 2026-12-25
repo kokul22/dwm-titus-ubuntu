@@ -749,6 +749,21 @@ resolved_full_composition_pipeline() {
 	esac
 }
 
+# On hybrid laptops the NVIDIA GPU is driven by its own Xorg driver as a GPU
+# screen. Forcing Driver "modesetting" for the integrated GPU puts modesetting
+# first in Xorg's probe order, so it also grabs the NVIDIA card and the server
+# dies with "modeset(G0): Failed to create pixmap". Modesetting is already the
+# default for those integrated GPUs, so the line is left out there.
+system_has_nvidia_drm() {
+	local card driver_link
+	for card in "$drm_root"/card[0-9]*; do
+		[[ ${card##*/} == *-* ]] && continue
+		driver_link=$(cd -P -- "$card/device/driver" 2>/dev/null && pwd) || continue
+		[[ ${driver_link##*/} == nvidia ]] && return 0
+	done
+	return 1
+}
+
 generate_config() {
 	local destination=$1
 	local index output identifier mode_name timing
@@ -783,7 +798,9 @@ generate_config() {
 			printf '\nSection "OutputClass"\n'
 			printf '\tIdentifier "dwm-titus-display-map-%s"\n' "$driver"
 			printf '\tMatchDriver "%s"\n' "$match_driver"
-			printf '\tDriver "%s"\n' "$xorg_driver"
+			if [[ $xorg_driver != modesetting ]] || ! system_has_nvidia_drm; then
+				printf '\tDriver "%s"\n' "$xorg_driver"
+			fi
 			for index in "${!cfg_outputs[@]}"; do
 				[[ ${cfg_kernel_drivers[$index]} == "$driver" ]] || continue
 				output=${cfg_outputs[$index]}

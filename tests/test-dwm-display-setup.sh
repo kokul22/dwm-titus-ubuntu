@@ -351,10 +351,22 @@ env "${env_common[@]}" TEST_PROPERTIES="$work/properties-unsupported" \
 	"$BASH_BIN" "$HELPER" generate "$work/profile-60.conf" >"$work/generated-ddx-tearfree.conf"
 grep -Fq 'Option "TearFree" "true"' "$work/generated-ddx-tearfree.conf"
 
+mkdir -p "$work/drm-igpu-only" "$work/drm-hybrid/card0/device" "$work/drm-hybrid/pci-drivers/nvidia"
+ln -s ../../pci-drivers/nvidia "$work/drm-hybrid/card0/device/driver"
 env "${env_common[@]}" TEST_PROPERTIES="$work/properties-unsupported" \
-	DWM_KERNEL_DRIVER=xe DWM_XORG_DRIVER=modesetting \
+	DWM_KERNEL_DRIVER=xe DWM_XORG_DRIVER=modesetting DWM_DRM_SYSFS_ROOT="$work/drm-igpu-only" \
 	"$BASH_BIN" "$HELPER" generate "$work/profile-60.conf" >"$work/generated-no-tearfree.conf"
 grep -Fq 'Driver "modesetting"' "$work/generated-no-tearfree.conf"
+# Hybrid NVIDIA laptops must not force modesetting, or it also claims the
+# NVIDIA GPU screen and Xorg fails with "Failed to create pixmap".
+env "${env_common[@]}" TEST_PROPERTIES="$work/properties-unsupported" \
+	DWM_KERNEL_DRIVER=xe DWM_XORG_DRIVER=modesetting DWM_DRM_SYSFS_ROOT="$work/drm-hybrid" \
+	"$BASH_BIN" "$HELPER" generate "$work/profile-60.conf" >"$work/generated-hybrid-igpu.conf"
+if grep -Fq 'Driver "modesetting"' "$work/generated-hybrid-igpu.conf"; then
+	printf '%s\n' 'modesetting was forced on a hybrid NVIDIA system' >&2
+	exit 1
+fi
+grep -Fq 'MatchDriver "xe"' "$work/generated-hybrid-igpu.conf"
 if grep -Fq 'Option "TearFree" "true"' "$work/generated-no-tearfree.conf"; then
 	printf '%s\n' 'TearFree was enabled for an unsupported driver' >&2
 	exit 1
