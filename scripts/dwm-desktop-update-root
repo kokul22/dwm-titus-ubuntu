@@ -197,7 +197,7 @@ def supported_terminal_installed(uid=None):
 
 def installed_provider_packages(mapping):
     """Read provider policy from the trusted shared map, never duplicate names."""
-    result = subprocess.run(["/usr/bin/bash", str(mapping), "fedora", "provider-policy"],
+    result = subprocess.run(["/usr/bin/bash", str(mapping), "ubuntu", "provider-policy"],
                             check=True, capture_output=True, text=True, stdin=subprocess.DEVNULL,
                             env={"PATH": "/usr/bin:/bin", "HOME": "/root", "LANG": "C.UTF-8"},
                             cwd="/", timeout=10)
@@ -211,9 +211,7 @@ def installed_provider_packages(mapping):
         if any(not re.fullmatch(r"[A-Za-z0-9+_.-]+", command) for command in alternatives):
             fail("Invalid provider command in installed package map")
         if (any(shutil.which(command, path="/usr/local/bin:/usr/bin:/bin") for command in alternatives)
-                or subprocess.run(["/usr/bin/rpm", "-q", "--whatprovides", capability],
-                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                  stdin=subprocess.DEVNULL, timeout=10).returncode == 0):
+                or dpkg_installed(capability)):
             installed.add(package)
     return installed
 
@@ -221,30 +219,51 @@ def installed_provider_packages(mapping):
 def validate_packages(packages):
     if (not isinstance(packages, list) or len(packages) > 256
             or any(not isinstance(item, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9+_.-]{0,127}", item)
-                   or item.endswith(".rpm") for item in packages) or packages != sorted(set(packages))):
+                   or item.endswith(".deb") for item in packages) or packages != sorted(set(packages))):
         fail("Invalid desktop package names")
+
+
+APT_ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "HOME": "/root", "LANG": "C.UTF-8"}
+
+
+def dpkg_installed(package):
+    result = subprocess.run(["/usr/bin/dpkg-query", "-W", "-f=${Status}", "--", package],
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
+                            text=True, env=APT_ENV, timeout=10)
+    return result.returncode == 0 and result.stdout.strip() == "install ok installed"
+
+
+def apt_candidate_available(package):
+    result = subprocess.run(["/usr/bin/apt-cache", "policy", "--", package],
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
+                            text=True, env=APT_ENV, timeout=30)
+    match = re.search(r"^\s*Candidate:\s*(\S+)", result.stdout, re.M)
+    return result.returncode == 0 and match is not None and match.group(1) != "(none)"
 
 
 def install_packages(packages, interactive=False, skip_unavailable=False):
     validate_packages(packages)
-    missing = [package for package in packages if subprocess.run(
-        ["/usr/bin/rpm", "-q", "--quiet", "--", package], stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, timeout=10).returncode != 0]
+    missing = [package for package in packages if not dpkg_installed(package)]
+    if missing:
+        subprocess.run(["/usr/bin/apt-get", "update"], check=True, env=APT_ENV,
+                       stdin=subprocess.DEVNULL, cwd="/", timeout=600)
+        if skip_unavailable:
+            skipped = [package for package in missing if not apt_candidate_available(package)]
+            if skipped:
+                print("Skipping unavailable optional packages: " + ", ".join(skipped), flush=True)
+            missing = [package for package in missing if package not in skipped]
     if missing:
         label = "optional" if skip_unavailable else "required"
         print(f"Installing {label} desktop packages: " + ", ".join(missing), flush=True)
         flags = []
+        env = dict(APT_ENV)
         if not interactive:
             flags.append("-y")
-        if skip_unavailable:
-            flags.append("--skip-unavailable")
-        subprocess.run(["/usr/bin/dnf", "install", *flags, "--", *missing], check=True,
-                       env={"PATH": "/usr/bin:/bin", "HOME": "/root", "LANG": "C.UTF-8"},
-                       stdin=None if interactive else subprocess.DEVNULL, cwd="/", timeout=1800)
+            env["DEBIAN_FRONTEND"] = "noninteractive"
+        subprocess.run(["/usr/bin/apt-get", "install", *flags, "--", *missing], check=True,
+                       env=env, stdin=None if interactive else subprocess.DEVNULL, cwd="/", timeout=1800)
     elif interactive and not skip_unavailable:
         print("All desktop dependency packages are installed.", flush=True)
-
-
 
 
 def validate_candidate(candidate, installed):
@@ -426,8 +445,8 @@ def main():
     trusted(Path(__file__).absolute())
     if not os.access(__file__, os.X_OK):
         fail("Installed helper is not executable")
-    if not re.search(r'^ID=["\']?fedora["\']?$', Path("/etc/os-release").read_text(), re.M):
-        fail("Desktop updates support Fedora only")
+    if not re.search(r'^(ID=["\']?ubuntu["\']?|ID_LIKE=.*\bubuntu\b.*)$', Path("/etc/os-release").read_text(), re.M):
+        fail("Desktop updates support Ubuntu only")
     if uid == 0:
         fail("A desktop user must request this operation")
     args = sys.argv[1:]
@@ -560,7 +579,7 @@ def perform(args, uid):
                     required_profiles.append("terminal-primary")
                 required_packages = []
                 for profile in required_profiles:
-                    result = subprocess.run(["/usr/bin/bash", str(mapping), "fedora", profile],
+                    result = subprocess.run(["/usr/bin/bash", str(mapping), "ubuntu", profile],
                                             check=True, capture_output=True, text=True, stdin=subprocess.DEVNULL,
                                             env={"PATH": "/usr/bin:/bin", "HOME": "/root", "LANG": "C.UTF-8"},
                                             cwd="/", timeout=10)
@@ -570,7 +589,7 @@ def perform(args, uid):
                 optional_profiles = ["screenshot-optional", "theme-gtk"]
                 optional_packages = []
                 for profile in optional_profiles:
-                    result = subprocess.run(["/usr/bin/bash", str(mapping), "fedora", profile],
+                    result = subprocess.run(["/usr/bin/bash", str(mapping), "ubuntu", profile],
                                             check=True, capture_output=True, text=True, stdin=subprocess.DEVNULL,
                                             env={"PATH": "/usr/bin:/bin", "HOME": "/root", "LANG": "C.UTF-8"},
                                             cwd="/", timeout=10)

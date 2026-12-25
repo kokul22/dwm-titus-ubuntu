@@ -95,13 +95,13 @@ check_required_cmd() {
 check_keyring() {
 	local package
 	while IFS= read -r package; do
-		if have_cmd rpm && rpm -q "$package" >/dev/null 2>&1; then
+		if have_cmd dpkg-query && dpkg-query -W -f='${Status}' "$package" 2>/dev/null | grep -q 'install ok installed'; then
 			ok "dependency-package-$package" "$package" "$package is installed"
 		else
 			required_missing "dependency-package-$package" "$package" \
 				"Install $package for secret storage and automatic keyring unlock at password login; then log out and back in"
 		fi
-	done < <(dwm_packages fedora keyring)
+	done < <(dwm_packages ubuntu keyring)
 }
 
 check_optional_cmd() {

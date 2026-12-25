@@ -1,6 +1,6 @@
 <div align="center">
   <img alt="dwm-titus logo" src="./branding/anaconda/usr/share/anaconda/pixmaps/ctt-logo.png" />
-  <p><strong>A fast, focused Fedora X11 desktop built for keyboard-driven work.</strong></p>
+  <p><strong>A fast, focused X11 desktop for Ubuntu, built for keyboard-driven work.</strong></p>
   <p>
     <a href="https://dwm.christitus.com">Documentation</a> |
     <a href="https://github.com/ChrisTitusTech/dwm-titus/releases/latest">Latest release</a> |
@@ -16,18 +16,16 @@ guided installation, and powerful customization. It is designed for people who
 want a responsive keyboard-first workflow without having to assemble every
 part themselves.
 
-**dwm-titus is a Fedora-only distribution.** Fedora Linux is the sole supported
-platform for installation, runtime behavior, package resolution, testing, and
-release qualification. Use either the Fedora desktop image or the
-existing-system installer on Fedora Linux. The 0.8 release images target Fedora 45 x86_64, with Fedora 44 compatibility
-retained for existing-system installs and updates. See the
-[0.8 qualification record](docs/RELEASE-0.8.0.md) for tested paths and hardware limits. The current 0.8.0 offline downloads
-install Fedora 45.
-Fedora 45 images use Thunar while the optional COPR/Path repository is
-unavailable. Thunar is the fresh-account default on Fedora 44 too, even with
-Path installed. Recommended and full installs provide Thunar; core installs
-seed a folder default only if Thunar is already installed. Existing user-selected
-MIME preferences remain preserved.
+**This is the Ubuntu port of dwm-titus.** It installs only the desktop
+environment (patched dwm, the Quickshell panel/Control Center/Settings, and the
+managed scripts and configs) on an existing Ubuntu system. The Fedora ISO,
+kickstart, and RPM packaging from upstream are removed. It supports Ubuntu
+25.04 and newer (developed on 26.04 LTS) and every official flavour (Kubuntu,
+Xubuntu, Lubuntu, Ubuntu MATE, Ubuntu Budgie, Ubuntu Studio, ...), plus
+derivatives whose `/etc/os-release` reports `ID_LIKE=ubuntu` and that are based
+on such a release. Quickshell needs Qt 6.6 or newer, so 24.04-based systems
+(Qt 6.4) are not supported. See
+[docs/UBUNTU-PORT.md](docs/UBUNTU-PORT.md) for what changed.
 
 ## What You Get
 
@@ -37,86 +35,50 @@ MIME preferences remain preserved.
 | **Everyday essentials** | A polished panel with a keyboard layout switcher, application launcher, system tray, Control Center, Settings, notifications, screenshots, audio, brightness, and power controls. |
 | **Easy discovery** | A searchable window overview across tags, an interactive keybind viewer, guided display setup, built-in diagnostics, workstation self-heal, and clear unsupported-feature reporting. |
 | **Personal configuration** | Visual layout, per-tag gap and scale controls, optional floating titlebars, plus live-reloading hotkeys, themes, and window rules, with local configuration preserved across upgrades. |
-| **Two installation paths** | A ready-to-install Fedora image or an installer for an existing Fedora system. |
+| **Simple installation** | One installer for an existing Ubuntu (or Ubuntu flavour) system. |
 
 > dwm-titus is an X11 desktop. A Wayland-native session is not currently part
 > of the project scope.
 
 ## Install
 
-Choose the path that matches your system:
-
-| Installation | Best for | What it does |
-| --- | --- | --- |
-| [Fedora ISO](#fedora-iso) | A fresh, dedicated installation | Installs the complete Fedora-only desktop from bootable media. |
-| [Existing system](#existing-system) | A Fedora installation you already use | Installs dependencies, the desktop session, and the selected feature set while preserving local configuration. |
-
-For complete requirements and installation details, see the
-[Installation Guide](https://dwm.christitus.com/install.html).
-
-### Fedora ISO
-
-Download the **current 0.8.0 offline images** for Fedora 45 x86_64:
-
-| Image | Download |
-| --- | --- |
-| Standard | [Standard ISO](https://downloads.christitus.com/iso/dwm-titus.iso) |
-| NVIDIA | [NVIDIA ISO](https://downloads.christitus.com/iso/dwm-titus-nvidia.iso) |
-| Verification | [SHA256SUMS](https://downloads.christitus.com/iso/SHA256SUMS) and [release notes](https://github.com/ChrisTitusTech/dwm-titus/releases/latest) |
-
-These stable URLs always serve the current builds. The [build manifest](https://downloads.christitus.com/iso/BUILD-MANIFEST.json)
-records the version, sizes and hashes. Download a fresh checksum file with your
-selected ISO; restart partial downloads if the build changes. In that directory, run:
-
-```sh
-sha256sum --ignore-missing -c SHA256SUMS
-```
-
-Confirm your ISO reports `OK`. Write it as a disk image to an 8 GB or larger USB
-drive, boot it, choose your disk, locale and administrator account in Anaconda,
-then install and reboot into the `dwm` session. Writing the USB erases its contents;
-review Anaconda's disk changes before starting installation.
-
-Packages are already included in the compressed system image. Installation needs
-no Internet connection or software selection. The images include Quickshell,
-Gear Lever, `maim`, region capture and clipboard tools. Internet access is needed
-later for updates and additional software.
-
-The images also include `fastfetch` and offer a visible initial
-package update once repositories are reachable. The flow measures mirrors, asks
-for authorization, and preserves DNF confirmation; Enter accepts and No cancels.
-See [initial updates and DNF defaults](docs/INITIAL-UPDATE.md) for retry and
-configuration overrides.
-
-See the [installation guide](https://dwm.christitus.com/install.html#fedora-iso-recommended-for-a-new-installation)
-and [current build qualification](https://downloads.christitus.com/iso/BUILD-NOTES.md)
-for tested firmware modes and hardware limits, including NVIDIA and Secure Boot.
-Use the Cloudflare links above for the current offline installation images.
-For building images, see [compressed-image builds](docs/COMPRESSED-IMAGES.md).
-
-### Existing System
-
 ```bash
-git clone https://github.com/ChrisTitusTech/dwm-titus.git
-cd dwm-titus
+git clone <this repository> ~/dwm-titus-ubuntu
+cd ~/dwm-titus-ubuntu
 
 ./install.sh --dry-run --non-interactive --profile recommended
 ./install.sh --profile recommended
 ```
 
 The dry run shows the dependency and installation plan before anything changes.
-Run both commands from the cloned directory: `./install.sh` resolves relative to
-the current directory, so a new terminal must `cd dwm-titus` first.
-The installer requires Fedora, preserves existing personal configuration, and
-installs the managed desktop components. It accepts only Fedora's
-`/etc/os-release` identity and rejects every other operating-system identity
-before making changes.
+The installer requires an Ubuntu-family `/etc/os-release` and `apt-get`,
+preserves existing personal configuration, installs dependencies with apt,
+builds and installs dwm, and builds Quickshell from source (Ubuntu does not
+package it) with `scripts/install-quickshell-ubuntu`.
 
 | Profile | Includes |
 | --- | --- |
 | `core` | The X11 session, required dependencies, and one terminal emulator. |
-| `recommended` | The complete everyday desktop, including Alacritty, Thunar, Quickshell, Gear Lever for AppImages, theming, screenshots, audio, brightness, and the PackageKit, Python RPM binding, AccountsService, CUPS, and printer-tool prerequisites for Phase 6 system management. |
-| `full` | The recommended desktop plus file-manager integrations, optional Path from the Fedora 44 COPR, wallpaper, display-manager, and supported Fedora gaming integrations. |
+| `recommended` | The complete everyday desktop, including Alacritty, Thunar, Quickshell, theming, screenshots, audio, brightness, and the PackageKit, python3-apt, AccountsService, CUPS, and printer-tool prerequisites for system management. |
+| `full` | The recommended desktop plus file-manager integrations, wallpaper, display-manager, and optional extras. |
+
+Useful options:
+
+- `--profile full --enable-ubuntu-gaming` installs Steam, gamescope, GameMode and MangoHud (enables i386 and multiverse).
+- `--skip-quickshell-build` skips the Quickshell source build (use an existing `quickshell` ≥ 0.3.0).
+- Rebuild Quickshell after Qt upgrades with `scripts/install-quickshell-ubuntu --force`.
+
+Display manager: an existing display manager (GDM, SDDM, LightDM) is kept and
+`dwm` is added to its session list (`/usr/share/xsessions/dwm.desktop`).
+LightDM with Slick Greeter is installed only when no display manager exists.
+On Ubuntu 25.10+/GNOME 50 the GNOME session itself is Wayland-only, but GDM can
+still start X11 sessions such as dwm. Choose **dwm** from the gear menu on the
+login screen.
+
+The desktop updater (Settings > System) follows the `main` branch of the git
+source recorded in `/etc/dwm-titus/source`, which defaults to this checkout.
+Install with `make DWM_SOURCE=https://github.com/<you>/<fork>.git` or edit
+that file to follow a fork. It never pulls the Fedora-only upstream.
 
 `maim` is an optional dependency used only by the screenshot hotkeys. If it is
 unavailable, installation continues and reports that the screenshot hotkeys
@@ -124,8 +86,7 @@ remain disabled; invoking one makes `dwm-screenshot` exit with
 `dwm-screenshot: maim is not installed`. `xclip` and `xdotool` remain required
 runtime dependencies for the X11 desktop and its other managed helpers.
 Every profile includes `gnome-keyring` and `gnome-keyring-pam` for credential
-storage and password-login unlock support. Both Fedora image variants include
-them too. Automatic unlock also requires the display manager's PAM stack to
+storage and password-login unlock support. Automatic unlock also requires the display manager's PAM stack to
 load `pam_gnome_keyring.so` and matching account/keyring passwords.
 
 ## Dependencies
@@ -245,8 +206,8 @@ Control Center's **Check Dependencies** opens an interactive dependency check
 and package repair in a terminal. System Health's dependency **Repair** opens
 package repair directly, including optional tools reported by its scan. You can also run
 `dwm-desktop-update install-dependencies`. It uses the trusted installed package
-map, installs missing Fedora dependencies after administrator authorization and
-DNF transaction confirmation, and preserves desktop files, installation receipts,
+map, installs missing Ubuntu dependencies after administrator authorization and
+apt transaction confirmation, and preserves desktop files, installation receipts,
 and Update Center status. Finish or recover any active desktop update first.
 
 **Settings -> System** separates read-only **Reload status** from confirmed
@@ -317,17 +278,6 @@ Project requirements and active work are tracked in [SPEC.md](SPEC.md),
 
 ### Automatic time synchronization
 
-New Fedora installs and both image variants enable `systemd-timesyncd.service`
-for automatic network time synchronization. Fedora provides the service in the
-`systemd-udev` package tracked by the shared dependency map. The existing-system
-installer and offline compressed-image bootstrap keep an enabled or active
-chronyd, chronyd-restricted, ntpd, ntpsec, or openntpd provider and preserve an
-explicit timesyncd mask. They never stop an existing provider or edit its servers.
-
-Existing installations can apply the default by rerunning `./install.sh` with
-their usual profile. No migration is needed when an existing provider already
-synchronizes the clock. A preserved mask requires an administrator's decision
-before `sudo systemctl unmask systemd-timesyncd.service` and rerunning installation.
-Check with `timedatectl status` and `systemctl is-enabled systemd-timesyncd.service`;
-on timesyncd systems, `timedatectl show-timesync` reports server and sample details.
-Network access to an NTP server is required; enablement alone does not prove sync.
+The installer enables `systemd-timesyncd.service` only when no other time
+provider (chrony, ntp, ntpsec, openntpd) is installed or active, and preserves an
+explicit timesyncd mask. Check with `timedatectl status`.

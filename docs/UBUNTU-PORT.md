@@ -1,0 +1,50 @@
+# Ubuntu port of dwm-titus
+
+This fork keeps only the desktop environment from upstream
+[ChrisTitusTech/dwm-titus](https://github.com/ChrisTitusTech/dwm-titus):
+patched dwm, the Quickshell shell (panel, launcher, Control Center, Settings,
+Update Center, System Health), and the managed scripts and configs. It targets
+Ubuntu 25.04+ and its official flavours and derivatives (Qt 6.6+ is required by
+Quickshell). It was developed on Ubuntu 26.04 LTS with GNOME 50/GDM 50.
+
+## Removed
+
+- Fedora ISO, kickstart files (`dwm-fedora*.ks`), compressed system image and
+  image builder scripts (`scripts/image`, ISO tooling).
+- RPM packaging (`packaging/`), DNF defaults (`config/dnf`,
+  `scripts/dwm-dnf-defaults`).
+- Fedora-only tests and image evidence (`docs/evidence`).
+
+## Platform mapping
+
+| Upstream (Fedora) | Ubuntu port |
+| --- | --- |
+| `ID=fedora` checks | `ID=ubuntu` or `ID_LIKE` containing `ubuntu` |
+| `dnf install` | `apt-get update` once, then `apt-get install` (`DEBIAN_FRONTEND=noninteractive` when unattended) |
+| `rpm -q`, `rpm -q --whatprovides` | `dpkg-query -W -f='${Status}'` |
+| Fedora package names (`scripts/dwm-packages.sh fedora …`) | Ubuntu package names (`scripts/dwm-packages.sh ubuntu …`), every name checked against the Ubuntu archive |
+| Fedora `quickshell` package | Built from source: `scripts/install-quickshell-ubuntu` (v0.3.2, `/usr/local`, crash handler off because Ubuntu lacks cpptrace) |
+| `adw-gtk3` RPM | adw-gtk3 v6.5 release tarball installed into `/usr/share/themes` |
+| RPM Fusion / COPR gaming | `--enable-ubuntu-gaming`: i386 architecture + multiverse; steam-installer, gamescope, gamemode, mangohud |
+| DNFDragora (software sources) | Software & Updates (`software-properties-gtk`) |
+| Update Center native updates: `dnf upgrade` | `apt update` then `apt full-upgrade` in the update terminal; PackageKit previews via python3-apt |
+| PackageKit security floor (Fedora build) | PackageKit ≥ 1.3.5, or 1.3.4 with Ubuntu's `1.3.4-3ubuntu1` TOCTOU fix |
+| Initial image update with DNF mirror measurement | Dormant unless `/var/lib/dwm-titus/initial-update/pending.json` exists; then `apt-get update` + interactive `full-upgrade` |
+| System Health package audit: `dnf check` | `dpkg --audit` |
+| Desktop self-updater tracking upstream GitHub | Tracks branch `main` of the source in `/etc/dwm-titus/source` (defaults to the install checkout; override with `make DWM_SOURCE=…`) |
+| Display manager: LightDM enforced | Existing DM (GDM/SDDM/LightDM) kept; LightDM + Slick Greeter only if none is installed |
+
+Internal identifiers such as the Update Center provider id `fedora` and phase
+ids `fedora-dnf` are kept so the QML and protocol stay compatible with upstream;
+user-facing labels say Ubuntu.
+
+## Limitations
+
+- Many documents in `docs/` and parts of the test suite (`scripts/run-tests`,
+  `scripts/run-tests-podman`, Fedora containers) still describe or assume the
+  upstream Fedora platform. `tests/test-package-provider-policy.sh` and
+  `make check-ubuntu-packages` are ported.
+- Quickshell links against private Qt APIs. Rebuild it after any Qt upgrade or
+  release upgrade: `scripts/install-quickshell-ubuntu --force`.
+- GNOME 50 has no GNOME-on-X11 session, but GDM still launches other X11
+  sessions such as dwm.

@@ -50,7 +50,7 @@ class ProviderMetadata:
 
 
 REGISTRY = (
-    ProviderMetadata("fedora", "Fedora", True, "scan_fedora", can_recover=True),
+    ProviderMetadata("fedora", "Ubuntu", True, "scan_fedora", can_recover=True),
     ProviderMetadata("dwm-titus", "DWM-Titus", True, "scan_desktop", can_recover=True),
     # Optional-provider recovery means supported recheck/retry, never rollback.
     ProviderMetadata("flatpak", "Flatpak", False, "scan_flatpak", can_recover=True),
@@ -421,10 +421,11 @@ def require_fedora(path=Path("/etc/os-release")):
             if not match or match[1] in values:
                 raise ValueError()
             values[match[1]] = next(value for value in match.groups()[1:] if value is not None)
-        if values.get("ID") != "fedora":
+        family = {values.get("ID", ""), *values.get("ID_LIKE", "").split()}
+        if "ubuntu" not in family:
             raise ValueError()
     except (OSError, UnicodeError, ValueError) as error:
-        raise ValueError("Fedora identity is required") from error
+        raise ValueError("Ubuntu identity is required") from error
 
 
 def bounded_lines(payload):
@@ -444,20 +445,20 @@ def parse_fedora_snapshot(payload):
     """Strictly consume the existing 1.0-1.2 machine protocol, never CLI text."""
     def normalize_restart(status, value):
         if status not in STATUSES:
-            raise ValueError("invalid Fedora restart state")
+            raise ValueError("invalid Ubuntu restart state")
         if value in {"none", "unknown"}:
             return "none"
         if value in {"system", "security-system"}:
             return "system"
         if value in {"session", "security-session", "application"}:
             return "session"
-        raise ValueError("invalid Fedora restart state")
+        raise ValueError("invalid Ubuntu restart state")
 
     lines = bounded_lines(payload)
     if not lines or lines[0] not in {f"system-management-protocol\t1\t{minor}" for minor in range(3)}:
-        raise ValueError("invalid Fedora protocol")
+        raise ValueError("invalid Ubuntu protocol")
     if lines[-1] != "complete\tsnapshot":
-        raise ValueError("incomplete Fedora snapshot")
+        raise ValueError("incomplete Ubuntu snapshot")
     sizes = {"snapshot-generation": 2, "provider": 6, "state": 5, "action": 7,
              "update": 7, "package-change": 6, "error": 4, "account": 5,
              "repository": 4, "filesystem": 10, "active-operation": 8,
@@ -469,58 +470,58 @@ def parse_fedora_snapshot(payload):
         fields = line.split("\t")
         kind = fields[0]
         if kind not in sizes or len(fields) != sizes[kind]:
-            raise ValueError("unknown Fedora record or fields")
+            raise ValueError("unknown Ubuntu record or fields")
         # Existing provider sanitizes tabs/newlines, but does not use escaping.
         if any("\r" in field for field in fields):
-            raise ValueError("invalid Fedora field")
+            raise ValueError("invalid Ubuntu field")
         for field in fields:
             escape(field)
         if kind == "provider" and fields[1] == "updates":
             if provider is not None or fields[2] not in STATUSES:
-                raise ValueError("invalid Fedora provider")
+                raise ValueError("invalid Ubuntu provider")
             provider = fields[2]
             provider_detail = fields[5]
         elif kind == "state" and fields[1] == "update-summary":
             if summary is not None or fields[2] not in STATUSES:
-                raise ValueError("invalid Fedora count")
+                raise ValueError("invalid Ubuntu count")
             if fields[2] != "available":
                 if fields[3] != "unknown":
-                    raise ValueError("invalid Fedora count")
+                    raise ValueError("invalid Ubuntu count")
                 discovery_failure, summary = True, -1
             else:
                 if not re.fullmatch(r"0|[1-9][0-9]{0,4}", fields[3]) or int(fields[3]) > MAX_ITEMS:
-                    raise ValueError("invalid Fedora count")
+                    raise ValueError("invalid Ubuntu count")
                 summary = int(fields[3])
         elif kind == "state" and fields[1] == "update-restart":
             if "restart-state" in seen:
-                raise ValueError("invalid Fedora restart state")
+                raise ValueError("invalid Ubuntu restart state")
             seen.add("restart-state")
             restart = normalize_restart(fields[2], fields[3])
         elif kind == "action" and fields[1] == "updates-install-all":
             if "install-action" in seen or fields[2] not in STATUSES:
-                raise ValueError("invalid Fedora action")
+                raise ValueError("invalid Ubuntu action")
             seen.add("install-action")
             update_available = fields[2] == "available"
         elif kind == "update":
             identity = fields[1]
             if identity in seen or len(identity.split(";")) != 4 or any(not part for part in identity.split(";")):
-                raise ValueError("invalid Fedora package identity")
+                raise ValueError("invalid Ubuntu package identity")
             if fields[3] not in {"installable", "blocked"} or not fields[4] or not fields[5]:
-                raise ValueError("invalid Fedora item")
+                raise ValueError("invalid Ubuntu item")
             seen.add(identity)
             rows.append(ItemResult("update", fields[4], "unknown", fields[5], identity))
         elif kind == "package-change":
             if fields[1] in plans or fields[2] not in {"install", "update", "remove", "reinstall", "downgrade", "obsolete"}:
-                raise ValueError("invalid Fedora plan")
+                raise ValueError("invalid Ubuntu plan")
             plans[fields[1]] = fields[2]
         elif kind == "error" and fields[1] == "updates":
             failures.append(ScanFailure(fields[2], fields[3]))
         elif kind in {"active-operation", "terminal-handoff"}:
             active = True
     if discovery_failure:
-        raise failures[0] if failures else ScanFailure("scan-failed", "Fedora discovery unavailable")
+        raise failures[0] if failures else ScanFailure("scan-failed", "Ubuntu discovery unavailable")
     if provider is None or summary is None or "install-action" not in seen or summary != len(rows):
-        raise ValueError("inconsistent Fedora snapshot")
+        raise ValueError("inconsistent Ubuntu snapshot")
     items = tuple(replace(row, action=plans.get(row.package_id, row.action))
                   for row in sorted(rows, key=lambda item: item.package_id.encode("utf-8")))
     return ProviderResult("fedora", provider, summary, update_available=update_available and not active,
@@ -946,23 +947,16 @@ def run_bounded(argv, *, timeout=180, env=None, cwd=None):
 
 
 def fedora_package_count():
+    """Count installed packages from the dpkg status database (Ubuntu)."""
     try:
-        import sqlite3
-    except ImportError:
-        sqlite3 = None
-    if sqlite3 is not None:
-        for db_path in ("/usr/lib/sysimage/rpm/rpmdb.sqlite", "/var/lib/rpm/rpmdb.sqlite"):
-            try:
-                with sqlite3.connect(f"file:{db_path}?mode=ro", uri=True) as con:
-                    row = con.execute("SELECT count(*) FROM Packages").fetchone()
-                    if row and isinstance(row[0], int) and 0 <= row[0] <= 10000000:
-                        return row[0]
-            except (OSError, ValueError, sqlite3.Error):
-                continue
-    try:
-        import rpm
-        return sum(1 for _ in rpm.TransactionSet().dbMatch())
-    except (ImportError, Exception):
+        count = 0
+        with open("/var/lib/dpkg/status", "r", encoding="utf-8", errors="replace") as status:
+            for line in status:
+                if line.startswith("Status: ") and line.rstrip().endswith(" installed") \
+                        and "not-installed" not in line and "config-files" not in line:
+                    count += 1
+        return count if 0 <= count <= 10000000 else None
+    except OSError:
         return None
 
 

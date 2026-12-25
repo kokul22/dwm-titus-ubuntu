@@ -1,10 +1,10 @@
 # LightDM Slick Greeter - dwm-titus
 
-A modern Fedora LightDM login screen using Slick Greeter with a Nord colour
+A modern LightDM login screen using Slick Greeter with a Nord colour
 palette, blurred background, and the MesloLGS NF font.
 
-The Fedora installer uses `slick-greeter`. The dwm-titus LightDM install target
-renders the matching Fedora `lightdm.conf`.
+The Ubuntu installer uses `slick-greeter`. The dwm-titus LightDM install target
+renders the matching Ubuntu `lightdm.conf`.
 
 ## Files
 
@@ -22,7 +22,7 @@ The main `install.sh` handles this automatically. To apply manually:
 sudo make install
 ```
 
-The direct `make install` defaults match Fedora. Prefer the top-level
+The direct `make install` defaults match Ubuntu. Prefer the top-level
 `install.sh` for a complete installation.
 
 ## Customisation

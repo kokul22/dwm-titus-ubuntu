@@ -2,6 +2,12 @@
 
 ## 1. Product Definition
 
+> **Ubuntu port.** This fork replaces the upstream Fedora-only platform contract:
+> the supported platform is Ubuntu 25.04+ and its flavours/derivatives, using
+> apt/dpkg. ISO, kickstart, compressed-image and RPM packaging are out of scope
+> and removed. Where the text below says Fedora, DNF or RPM, read Ubuntu, apt
+> or dpkg; see `docs/UBUNTU-PORT.md` for the mapping.
+
 dwm-titus is a Fedora-only desktop environment for X11. It combines a small,
 maintained fork of suckless dwm with runtime-configurable hotkeys, themes, and
 window rules, a managed Quickshell shell and Settings layer, and supporting

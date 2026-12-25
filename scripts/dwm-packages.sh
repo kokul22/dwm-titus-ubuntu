@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
 # Shared package capability map for dwm-titus installers and diagnostics.
 
-# Resolve the image override first, then installer detection, then host identity.
-dwm_fedora_release() {
-	if [[ -n ${DWM_IMAGE_FEDORA_RELEASE:-} ]]; then
-		printf '%s\n' "$DWM_IMAGE_FEDORA_RELEASE"
-	elif [[ -n ${VERSION_ID:-} ]]; then
+# Resolve the host Ubuntu release (for example 24.04 or 26.04).
+dwm_ubuntu_release() {
+	if [[ -n ${VERSION_ID:-} ]]; then
 		printf '%s\n' "$VERSION_ID"
 	else
 		(
@@ -21,156 +19,143 @@ dwm_packages() {
 	local profile=$2
 
 	case "$family:$profile" in
-	fedora:provider-policy)
+	ubuntu:provider-policy)
 		# package, virtual capability, alternative executable commands
-		printf '%s\n' $'power-profiles-daemon\tppd-service\t-' $'xorg-x11-server-Xorg\txserver\tXorg,Xlibre'
+		printf '%s\n' $'power-profiles-daemon\tpower-profiles-daemon\tpowerprofilesctl,tlp' $'xserver-xorg\txserver-xorg-core\tXorg,Xlibre'
 		;;
-	fedora:build)
+	ubuntu:build)
 		printf '%s\n' \
-			gcc make pkgconf-pkg-config libX11-devel libXft-devel \
-			libXinerama-devel libXrender-devel imlib2-devel libxcb-devel \
-			xcb-util-devel freetype-devel fontconfig-devel
+			build-essential pkg-config libx11-dev libx11-xcb-dev libxft-dev \
+			libxinerama-dev libxrender-dev libimlib2-dev libxcb1-dev libxcb-res0-dev \
+			libxcb-util-dev libfreetype-dev libfontconfig-dev
 		;;
-	fedora:ci-smoke)
+	ubuntu:quickshell-build)
+		# Ubuntu does not package Quickshell; it is built from a pinned release.
+		printf '%s\n' \
+			cmake ninja-build pkg-config build-essential git \
+			qt6-base-dev qt6-base-private-dev qt6-declarative-dev qt6-declarative-private-dev \
+			qt6-shadertools-dev qt6-svg-dev qt6-wayland-dev spirv-tools libcli11-dev \
+			libjemalloc-dev libdrm-dev libgbm-dev libvulkan-dev libwayland-dev wayland-protocols \
+			libxcb1-dev libpipewire-0.3-dev libpam0g-dev libpolkit-agent-1-dev \
+			libpolkit-gobject-1-dev libglib2.0-dev
+		;;
+	ubuntu:quickshell-runtime)
+		printf '%s\n' \
+			qt6-svg-plugins qt6-wayland qml6-module-qtquick qml6-module-qtquick-controls \
+			qml6-module-qtquick-layouts qml6-module-qtquick-window qml6-module-qtquick-templates \
+			qml6-module-qtqml qml6-module-qtqml-workerscript libjemalloc2
+		;;
+	ubuntu:ci-smoke)
 		dwm_packages "$family" build
-		printf '%s\n' quickshell python3 dbus-daemon util-linux procps-ng \
-			xorg-x11-server-Xvfb xdotool xprop xrandr xset xsettingsd \
-			jq inotify-tools gawk google-noto-sans-fonts setxkbmap xkbcomp xmodmap xinput xwininfo
+		printf '%s\n' python3 dbus-daemon util-linux procps \
+			xvfb xdotool x11-utils x11-xserver-utils xsettingsd \
+			jq inotify-tools gawk fonts-noto-core x11-xkb-utils xinput
 		;;
-	fedora:image-build)
-		printf '%s\n' xorriso mtools rsync squashfs-tools-ng isomd5sum diffutils python3-pillow fontconfig google-noto-sans-fonts
-		;;
-	fedora:image-factory)
-		dwm_packages "$family" image-build
-		printf '%s\n' qemu-system-x86 qemu-img edk2-ovmf libguestfs pykickstart xz zstd time
-		;;
-	fedora:image-boot)
-		printf '%s\n' tar dracut-network grub2-pc grub2-pc-modules grub2-efi-x64 shim-x64 \
-			lvm2 cryptsetup btrfs-progs xfsprogs e2fsprogs mdadm dosfstools
-		;;
-	fedora:image-desktop)
-		# Dedicated image defaults; existing-system installs retain user choices.
-		printf '%s\n' brave-origin fastfetch python3-libdnf5
-		;;
-	fedora:media)
+	ubuntu:media)
 		printf '%s\n' celluloid mpv sxiv python3 desktop-file-utils
 		;;
-	fedora:x11)
-		printf '%s\n' xorg-x11-server-Xorg xorg-x11-xinit xrandr xset xsetroot xinput setxkbmap xkbset
+	ubuntu:x11)
+		printf '%s\n' xserver-xorg xinit xauth x11-xserver-utils xinput x11-xkb-utils xkbset
 		;;
-	fedora:runtime-required)
-		# Fedora packages systemd-timesyncd.service in systemd-udev.
-		printf '%s\n' systemd-udev dbus-x11 curl git procps-ng psmisc unzip util-linux xclip xdotool xprop xdg-utils
+	ubuntu:runtime-required)
+		printf '%s\n' dbus-x11 curl git procps psmisc unzip util-linux xclip xdotool x11-utils xdg-utils
 		dwm_packages "$family" keyring
 		;;
-	fedora:keyring)
+	ubuntu:keyring)
 		# The daemon alone cannot unlock the login keyring through PAM.
-		printf '%s\n' gnome-keyring gnome-keyring-pam
+		printf '%s\n' gnome-keyring libpam-gnome-keyring
 		;;
-	fedora:desktop)
-		# Fedora 44 and 45 publish the compatible Quickshell snapshot in its official
-		# fedora/updates repositories. It is required and belongs in the strict
-		# desktop transaction; the Fedora package-map check proves availability.
+	ubuntu:desktop)
 		printf '%s\n' \
-			quickshell Thunar picom python3 feh dex-autostart mate-polkit xsettingsd bubblewrap libseccomp \
-			alsa-utils brightnessctl dbus-tools inotify-tools jq pulseaudio-utils pipewire pavucontrol \
-			pipewire-pulseaudio wireplumber libnotify light-locker xorg-x11-drv-libinput \
+			thunar picom python3 feh dex mate-polkit xsettingsd bubblewrap libseccomp2 \
+			alsa-utils brightnessctl dbus-bin inotify-tools jq pulseaudio-utils pipewire pavucontrol \
+			pipewire-pulse wireplumber libnotify-bin light-locker xserver-xorg-input-libinput \
 			bluez blueman playerctl upower power-profiles-daemon flatpak xdg-desktop-portal-gtk \
-			nm-connection-editor
+			network-manager-gnome
 		;;
-	fedora:system-management)
+	ubuntu:system-management)
 		printf '%s\n' \
-			PackageKit PackageKit-glib python3-gobject python3-rpm accountsservice cups \
+			packagekit gir1.2-packagekitglib-1.0 python3-gi python3-apt accountsservice cups \
 			system-config-printer
 		;;
-	fedora:system-management-optional)
-		printf '%s\n' lxqt-admin dnfdragora
+	ubuntu:system-management-optional)
+		printf '%s\n' lxqt-admin software-properties-gtk synaptic
 		;;
-	fedora:source-update)
+	ubuntu:source-update)
 		# Dependencies introduced after the initial installation that the supported
 		# source-checkout synchronization path must reconcile for existing systems.
-		printf '%s\n' xsettingsd xkbset bubblewrap libseccomp
+		printf '%s\n' xsettingsd xkbset bubblewrap libseccomp2
 		dwm_packages "$family" wifi
 		dwm_packages "$family" keyring
 		;;
-	fedora:wifi)
-		# Explicit image/update contract; do not depend on weak RPM dependencies.
-		printf '%s\n' NetworkManager NetworkManager-wifi wpa_supplicant wireless-regdb
+	ubuntu:wifi)
+		printf '%s\n' network-manager wpasupplicant wireless-regdb
 		;;
-	fedora:desktop-optional)
-		# Path: https://github.com/ChrisTitusTech/Path, packaged in
-		# christitustech/copr-fedora; skip when that repository is unavailable.
-		if [[ $(dwm_fedora_release) != 45 ]]; then
-			printf '%s\n' path
-		fi
+	ubuntu:desktop-optional)
 		printf '%s\n' \
-			gvfs gvfs-smb tumbler thunar-archive-plugin file-roller \
+			gvfs gvfs-backends tumbler thunar-archive-plugin file-roller \
 			xdg-user-dirs rsync
 		dwm_packages "$family" wifi
 		;;
-	fedora:gaming)
+	ubuntu:gaming)
+		# Steam needs the multiverse component and the i386 architecture.
 		if [[ ${ARCH:-$(uname -m)} == x86_64 ]]; then
-			printf '%s\n' \
-				steam gamescope gamemode.x86_64 gamemode.i686 \
-				mangohud.x86_64 mangohud.i686
+			printf '%s\n' steam-installer gamescope gamemode mangohud
 		fi
 		;;
-	fedora:theme)
-		printf '%s\n' dconf adwaita-icon-theme papirus-icon-theme
+	ubuntu:theme)
+		printf '%s\n' dconf-cli dconf-gsettings-backend adwaita-icon-theme papirus-icon-theme
 		;;
-	fedora:theme-gtk)
+	ubuntu:theme-gtk)
 		printf '%s\n' \
-			arc-theme adw-gtk3-theme yaru-gtk3-theme yaru-gtk4-theme bluebird-gtk3-theme
-		# Retired Fedora 45 RPMs remain available to Fedora 44 images/installers.
-		if [[ $(dwm_fedora_release) != 45 ]]; then
-			printf '%s\n' numix-gtk-theme deepin-gtk-theme
-		fi
+			arc-theme yaru-theme-gtk gnome-themes-extra numix-gtk-theme bluebird-gtk-theme
 		;;
-	fedora:theme-optional)
+	ubuntu:theme-optional)
 		printf '%s\n' qt6ct qt5ct
 		;;
-	fedora:fonts)
-		printf '%s\n' google-noto-color-emoji-fonts google-noto-sans-mono-fonts
+	ubuntu:fonts)
+		printf '%s\n' fonts-noto-color-emoji fonts-noto-mono fonts-noto-core
 		;;
-	fedora:qml-development)
-		printf '%s\n' qt6-qtdeclarative-devel
+	ubuntu:qml-development)
+		printf '%s\n' qt6-declarative-dev-tools
 		;;
-	fedora:qml-validation)
-		printf '%s\n' quickshell xsettingsd
+	ubuntu:qml-validation)
+		printf '%s\n' xsettingsd
 		dwm_packages "$family" qml-development
 		;;
-	fedora:lightdm)
+	ubuntu:lightdm)
 		printf '%s\n' lightdm slick-greeter
 		;;
-	fedora:terminal)
+	ubuntu:terminal)
 		printf '%s\n' alacritty kitty
 		;;
-	fedora:terminal-primary)
+	ubuntu:terminal-primary)
 		printf '%s\n' alacritty
 		;;
-	fedora:screenshot-optional)
+	ubuntu:screenshot-optional)
 		printf '%s\n' maim
 		;;
-	fedora:required)
+	ubuntu:required)
 		dwm_packages "$family" build
 		dwm_packages "$family" x11
 		dwm_packages "$family" runtime-required
 		dwm_packages "$family" media
 		;;
-	fedora:recommended)
+	ubuntu:recommended)
 		dwm_packages "$family" desktop
+		dwm_packages "$family" quickshell-runtime
 		dwm_packages "$family" system-management
 		dwm_packages "$family" screenshot-optional
 		dwm_packages "$family" theme
 		dwm_packages "$family" theme-gtk
 		dwm_packages "$family" fonts
 		;;
-	fedora:optional)
+	ubuntu:optional)
 		dwm_packages "$family" theme-optional
 		dwm_packages "$family" desktop-optional
 		dwm_packages "$family" system-management-optional
 		;;
-	fedora:full)
+	ubuntu:full)
 		dwm_packages "$family" required
 		dwm_packages "$family" recommended
 		dwm_packages "$family" optional
@@ -222,9 +207,9 @@ dwm_package_provider_installed() {
 		for command in "${alternatives[@]}"; do
 			[[ $command == - ]] || { command -v "$command" >/dev/null 2>&1 && return 0; }
 		done
-		command -v rpm >/dev/null 2>&1 && rpm -q --whatprovides "$capability" >/dev/null 2>&1
+		dpkg-query -W -f='${Status}' "$capability" 2>/dev/null | command grep -q 'install ok installed'
 		return $?
-	done < <(dwm_packages fedora provider-policy)
+	done < <(dwm_packages ubuntu provider-policy)
 	return 1
 }
 

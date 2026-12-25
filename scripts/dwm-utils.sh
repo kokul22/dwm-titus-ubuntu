@@ -22,18 +22,24 @@ if [[ -r $OS_RELEASE_FILE ]]; then
 	DISTRO_NAME="${PRETTY_NAME:-${NAME:-Unknown Linux}}"
 fi
 
-if [[ $DISTRO_ID == "fedora" ]]; then
-	DISTRO_FAMILY="fedora"
-fi
+# Ubuntu and its official flavours (Kubuntu, Xubuntu, Lubuntu, Ubuntu MATE,
+# Ubuntu Budgie, Ubuntu Studio, Ubuntu Cinnamon, Ubuntu Unity) and derivatives
+# that declare ID_LIKE=ubuntu (Linux Mint, Pop!_OS, Zorin, elementary) all use
+# the Ubuntu archive and apt.
+case " ${ID:-} ${ID_LIKE:-} " in
+*" ubuntu "*)
+	DISTRO_FAMILY="ubuntu"
+	;;
+esac
 
 case "$DISTRO_FAMILY" in
-fedora)
+ubuntu)
 	if ((EUID == 0)); then
-		DWM_PACKAGE_COMMAND=(dnf install -y)
+		DWM_PACKAGE_COMMAND=(env DEBIAN_FRONTEND=noninteractive apt-get install -y)
 	else
-		DWM_PACKAGE_COMMAND=(sudo dnf install -y)
+		DWM_PACKAGE_COMMAND=(sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y)
 	fi
-	PKG_CMD="${DWM_PACKAGE_COMMAND[*]}"
+	PKG_CMD="apt-get install"
 	;;
 *)
 	PKG_CMD="unavailable"
@@ -41,39 +47,45 @@ fedora)
 esac
 export PKG_CMD
 
+DWM_APT_UPDATED=${DWM_APT_UPDATED:-0}
+dwm_apt_update_once() {
+	[[ $DWM_APT_UPDATED == 1 ]] && return 0
+	if ((EUID == 0)); then
+		apt-get update
+	else
+		sudo apt-get update
+	fi && DWM_APT_UPDATED=1
+}
+
 install_packages() {
 	case "$DISTRO_FAMILY" in
-	fedora)
+	ubuntu)
+		dwm_apt_update_once || return 1
 		"${DWM_PACKAGE_COMMAND[@]}" "$@"
 		;;
 	*)
-		printf 'Unsupported distribution: %s (Fedora is required)\n' "$DISTRO_NAME" >&2
+		printf 'Unsupported distribution: %s (Ubuntu or an Ubuntu flavour is required)\n' "$DISTRO_NAME" >&2
 		return 1
 		;;
 	esac
 }
 
 package_available() {
-	local package_arch
-
+	local candidate
 	case "$DISTRO_FAMILY" in
-	fedora)
-		package_arch=${1##*.}
-		case "$package_arch" in
-		i686 | x86_64 | aarch64)
-			dnf -q repoquery --available --qf '%{name}.%{arch}' "$1" 2>/dev/null |
-				command grep -Fxq "$1"
-			;;
-		*)
-			dnf -q repoquery --available --qf '%{name}' "$1" 2>/dev/null |
-				command grep -Fxq "$1"
-			;;
-		esac
+	ubuntu)
+		candidate=$(apt-cache policy "$1" 2>/dev/null | awk '/Candidate:/ { print $2; exit }')
+		[[ -n $candidate && $candidate != "(none)" ]]
 		;;
 	*)
 		return 1
 		;;
 	esac
+}
+
+# Report whether a Debian package is installed (dpkg database).
+dwm_package_installed() {
+	dpkg-query -W -f='${Status}' "$1" 2>/dev/null | command grep -q 'install ok installed'
 }
 
 install_optional_package() {

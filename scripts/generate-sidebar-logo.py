@@ -17,7 +17,7 @@ WIDTH, HEIGHT = 160, 64
 
 
 def load_font(style: str, size: int):
-    """Resolve Fedora's static or variable Noto font through Fontconfig."""
+    """Resolve the static or variable Noto font through Fontconfig."""
     match = subprocess.run(
         ['fc-match', '-f', '%{file}\n%{index}\n', f'Noto Sans:style={style}'],
         check=True, capture_output=True, text=True,

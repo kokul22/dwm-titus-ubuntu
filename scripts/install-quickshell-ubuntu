@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Build and install Quickshell from a pinned upstream release on Ubuntu.
+#
+# Ubuntu does not package Quickshell, and Quickshell uses private Qt APIs, so
+# it must be compiled against the Qt shipped by the running Ubuntu release.
+# Re-run this script after an Ubuntu release upgrade that changes Qt.
+#
+# Usage: install-quickshell-ubuntu [--prefix DIR] [--ref TAG] [--force]
+set -euo pipefail
+
+QUICKSHELL_REPO="https://git.outfoxxed.me/quickshell/quickshell.git"
+QUICKSHELL_MIRROR="https://github.com/quickshell-mirror/quickshell.git"
+QUICKSHELL_REF="v0.3.2"
+PREFIX="/usr/local"
+FORCE=false
+
+while (($# > 0)); do
+	case $1 in
+	--prefix)
+		PREFIX=$2
+		shift 2
+		;;
+	--ref)
+		QUICKSHELL_REF=$2
+		shift 2
+		;;
+	--force)
+		FORCE=true
+		shift
+		;;
+	-h | --help)
+		sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'
+		exit 0
+		;;
+	*)
+		printf 'Unknown option: %s\n' "$1" >&2
+		exit 2
+		;;
+	esac
+done
+
+script_dir=$(cd "$(dirname "$0")" && pwd)
+if [[ $FORCE != true ]] && "$script_dir/dwm-quickshell-version-check" 2>/dev/null; then
+	printf 'Compatible Quickshell already installed: %s\n' "$(quickshell --version | head -n1)"
+	exit 0
+fi
+
+for tool in git cmake ninja pkg-config; do
+	command -v "$tool" >/dev/null 2>&1 || {
+		printf 'Missing build tool: %s\n' "$tool" >&2
+		printf 'Install the build profile first: sudo apt-get install %s\n' \
+			"$("$script_dir/dwm-packages.sh" ubuntu quickshell-build | paste -sd ' ' -)" >&2
+		exit 1
+	}
+done
+
+work_dir=$(mktemp -d "${TMPDIR:-/tmp}/quickshell-build.XXXXXX")
+trap 'rm -rf "$work_dir"' EXIT
+
+printf 'Fetching Quickshell %s...\n' "$QUICKSHELL_REF"
+if ! git clone --quiet --depth 1 --branch "$QUICKSHELL_REF" "$QUICKSHELL_REPO" "$work_dir/src" 2>/dev/null; then
+	git clone --quiet --depth 1 --branch "$QUICKSHELL_REF" "$QUICKSHELL_MIRROR" "$work_dir/src"
+fi
+
+# Ubuntu does not ship cpptrace, so the optional crash handler is disabled.
+# dwm-titus supervises Quickshell itself and restarts it after crashes.
+cmake -S "$work_dir/src" -B "$work_dir/build" -G Ninja \
+	-DCMAKE_BUILD_TYPE=RelWithDebInfo \
+	-DCMAKE_INSTALL_PREFIX="$PREFIX" \
+	-DDISTRIBUTOR="dwm-titus Ubuntu port (source build)" \
+	-DCRASH_HANDLER=OFF \
+	-DINSTALL_QML_PREFIX=lib/qt6/qml
+cmake --build "$work_dir/build" --parallel "$(nproc)"
+
+if [[ -w $PREFIX ]]; then
+	cmake --install "$work_dir/build"
+else
+	sudo cmake --install "$work_dir/build"
+fi
+hash -r
+printf 'Installed: %s\n' "$("$PREFIX/bin/quickshell" --version | head -n1)"
+"$script_dir/dwm-quickshell-version-check"

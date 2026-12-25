@@ -443,7 +443,7 @@ def recover_packagekit(operation):
 
 def trusted_native_command(path):
     """Validate every directory and symlink hop of a fixed system executable."""
-    if path not in {"/usr/bin/dnf5", "/usr/bin/sudo"}:
+    if path not in {"/usr/bin/apt", "/usr/bin/sudo"}:
         raise PermissionError("Native command is not allowlisted")
     root = os.lstat("/")
     if root.st_uid != 0 or root.st_mode & 0o022 or not stat.S_ISDIR(root.st_mode):
@@ -487,44 +487,47 @@ def execute_fedora(operation, action):
     if action == "recover":
         receipt = CENTER["active_operation"]()
         if receipt is None or receipt["operation"] != operation:
-            raise ValueError("Fedora recovery does not own the active reservation")
+            raise ValueError("Ubuntu recovery does not own the active reservation")
         if receipt["recovery_provider_phase"] != "fedora-dnf":
             return recover_packagekit(operation)
-        # Recover is an explicit retry, with DNF's native lock and fresh
+        # Recover is an explicit retry, with apt's native lock and fresh
         # interactive plan/confirmation. It never claims rollback or that the
         # previous transaction succeeded.
-        print_step("Previous DNF outcome is unknown; retrying with a fresh native transaction plan")
+        print_step("Previous apt outcome is unknown; retrying with a fresh native transaction plan")
         CENTER["update_operation"](operation, phase="preparing", provider_phase="fedora-dnf",
-                                   detail="Checking PackageKit before explicit native DNF retry")
+                                   detail="Checking PackageKit before explicit native apt retry")
     else:
-        checkpoint(operation, "preparing", "Checking for unfinished PackageKit work before DNF")
+        checkpoint(operation, "preparing", "Checking for unfinished PackageKit work before apt")
     helper = str(CENTER_PATH.with_name("dwm-system-management"))
     initial = run_command([helper, "snapshot-updates"], stream=False, timeout=60)
     CENTER["parse_fedora_snapshot"](initial)
     if records(initial, "active-operation") or records(initial, "terminal-handoff"):
         return result("unknown", "interrupted",
-                      "An existing PackageKit operation requires recovery before native DNF can start. "
-                      "Open Settings > System > Fedora updates to finish or acknowledge that operation, then retry here.", "unknown")
+                      "An existing PackageKit operation requires recovery before native apt can start. "
+                      "Open Settings > System > Ubuntu updates to finish or acknowledge that operation, then retry here.", "unknown")
     recovery = [row for row in records(initial, "provider") if row[1] == "recovery"]
     if len(recovery) != 1 or recovery[0][2] != "available":
         raise ValueError("Authoritative PackageKit recovery state is unavailable")
-    dnf = trusted_native_command("/usr/bin/dnf5")
+    apt = trusted_native_command("/usr/bin/apt")
     sudo = trusted_native_command("/usr/bin/sudo")
-    print_step("Starting native DNF; review its transaction and confirmation below")
+    print_step("Starting native apt; review its transaction and confirmation below")
     CENTER["update_operation"](operation, phase="fedora-executing", provider_phase="fedora-dnf",
-                               detail="Native DNF owns the terminal")
+                               detail="Native apt owns the terminal")
     # Inherit all three terminal descriptors: preserve native progress, scripts,
     # interactive authorization and transaction confirmation without output caps
     # or a timeout that could kill a frontend while privileged work continues.
-    status = subprocess.call([sudo, "--", dnf, "--setopt=exit_on_lock=True", "--setopt=assumeyes=False",
-                              "--setopt=assumeno=False", "--refresh", "upgrade"], cwd="/")
+    status = subprocess.call([sudo, "--", apt, "update"], cwd="/")
+    if status == 0:
+        # full-upgrade matches DNF's upgrade semantics (it may add or remove
+        # packages to complete the upgrade) and always asks for confirmation.
+        status = subprocess.call([sudo, "--", apt, "-o", "DPkg::Lock::Timeout=0", "full-upgrade"], cwd="/")
     if status < 0:
-        return result("unknown", "interrupted", "Native DNF was interrupted; review its transaction before retrying.", "unknown")
+        return result("unknown", "interrupted", "Native apt was interrupted; review its transaction before retrying.", "unknown")
     if status:
-        return result("unknown", "failed", "Native DNF exited with status " + str(status) +
+        return result("unknown", "failed", "Native apt exited with status " + str(status) +
                       "; review its output. Closing this terminal releases the reservation; "
                       "no successful transaction is claimed.", "unknown")
-    return result("succeeded", "completed", "Native DNF completed successfully; review its output for restart guidance.", "unknown")
+    return result("succeeded", "completed", "Native apt completed successfully; review its output for restart guidance.", "unknown")
 
 
 def desktop_value(payload):
@@ -692,7 +695,7 @@ def execute_mise(operation, action):
 def execute_provider(operation, provider, action):
     if not OPERATION_PATTERN.fullmatch(operation) or provider not in PROVIDERS or action not in {"update", "recover"}:
         raise ValueError("invalid terminal operation")
-    # Fedora has its own visible, bounded authoritative preflight below.
+    # Ubuntu (apt) has its own visible, bounded authoritative preflight below.
     # Repeating discovery here hides a full scan before the first progress line.
     if provider != "fedora":
         validate_provider_action(provider, action)

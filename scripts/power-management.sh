@@ -11,7 +11,7 @@
 #   ./power-management.sh --help      # show this help
 #
 # Hardware: Laptop-oriented Linux systems with ACPI power interfaces
-# OS:       Fedora Linux
+# OS:       Ubuntu Linux (and official flavours)
 # =============================================================================
 
 set -euo pipefail
@@ -36,8 +36,10 @@ if $APPLY || $APPLY_TLP; then
 	if [[ -r $OS_RELEASE_FILE ]]; then
 		DISTRO_ID=$(awk -F= '$1 == "ID" { value = substr($0, index($0, "=") + 1); gsub(/^"|"$/, "", value); print value; exit }' "$OS_RELEASE_FILE")
 	fi
-	if [[ $DISTRO_ID != fedora ]]; then
-		echo "ERROR: --apply and --apply-tlp support Fedora only." >&2
+	DISTRO_LIKE=$(awk -F= '$1 == "ID_LIKE" { value = substr($0, index($0, "=") + 1); gsub(/^"|"$/, "", value); print value; exit }' "$OS_RELEASE_FILE" 2>/dev/null)
+	case " $DISTRO_ID $DISTRO_LIKE " in *" ubuntu "*) DISTRO_ID=ubuntu ;; esac
+	if [[ $DISTRO_ID != ubuntu ]]; then
+		echo "ERROR: --apply and --apply-tlp support Ubuntu only." >&2
 		exit 1
 	fi
 	if [[ $EUID -ne 0 ]]; then
@@ -69,10 +71,10 @@ read_sys() { cat "$1" 2>/dev/null || echo "N/A"; }
 package_install_hint() {
 	local package=$1
 
-	if command -v dnf &>/dev/null; then
-		printf 'sudo dnf install %s' "$package"
+	if command -v apt-get &>/dev/null; then
+		printf 'sudo apt install %s' "$package"
 	else
-		printf 'install Fedora package: %s' "$package"
+		printf 'install Ubuntu package: %s' "$package"
 	fi
 }
 

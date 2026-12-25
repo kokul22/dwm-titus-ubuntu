@@ -30,26 +30,38 @@ Options:
                          Install an AI agent for "Diagnose with AI"
                          (codex, opencode, gemini, claude, cursor-agent or
                          hermes, agy). Repeatable.
-  --enable-fedora-gaming-repos
-                         Approve the Gamescope COPR and RPM Fusion nonfree.
+  --enable-ubuntu-gaming  Approve enabling the multiverse component and the
+                         i386 architecture for Steam, Gamescope, GameMode
+                         and MangoHud.
+  --skip-quickshell-build
+                         Do not build Quickshell from source (it must
+                         already be installed and be version 0.3.0+).
   --dry-run              Print the resolved plan and exit before changes.
   -h, --help             Show this help.
 EOF
 }
 
 case "$DISTRO_FAMILY" in
-fedora)
-	command -v dnf &>/dev/null || {
-		err "Fedora was detected, but dnf was not found."
+ubuntu)
+	command -v apt-get &>/dev/null || {
+		err "Ubuntu was detected, but apt-get was not found."
 		exit 1
 	}
 	;;
 *)
 	err "Unsupported distribution: $DISTRO_NAME"
-	err "dwm-titus supports Fedora only."
+	err "This dwm-titus port supports Ubuntu, its official flavours and Ubuntu-based derivatives."
 	exit 1
 	;;
 esac
+
+# Quickshell 0.3 needs Qt >= 6.6 (Ubuntu 25.04+). Fail before changing anything.
+UBUNTU_QT_CANDIDATE=$(apt-cache policy qt6-base-dev 2>/dev/null | sed -n 's/^ *Candidate: *//p' | head -n1)
+if [[ -n $UBUNTU_QT_CANDIDATE && $UBUNTU_QT_CANDIDATE != "(none)" ]] &&
+	dpkg --compare-versions "$UBUNTU_QT_CANDIDATE" lt 6.6; then
+	err "This release offers Qt $UBUNTU_QT_CANDIDATE; Quickshell needs Qt 6.6 or newer (Ubuntu 25.04+)."
+	exit 1
+fi
 
 BG_DIR="$HOME/Pictures/backgrounds"
 MESLO_VERSION="3.4.0"
@@ -58,13 +70,13 @@ MESLO_SHA256="13b502ac8c2bd9d3161018064560e23cd42b175bb730780a270975265a19ad57"
 NORDIC_THEME_URL="https://github.com/EliverLara/Nordic.git"
 NORDIC_THEME_REF="master"
 ARCH="$(uname -m)"
-FEDORA_GAMING_COPR="christitustech/copr-fedora"
 INSTALL_PROFILE="${DWM_INSTALL_PROFILE:-full}"
 HERDR_INSTALL_MODE="${DWM_INSTALL_HERDR:-false}"
 AI_AGENTS=()
 NON_INTERACTIVE=false
 ASSUME_YES=false
-FEDORA_GAMING_REPOS_APPROVED=false
+UBUNTU_GAMING_APPROVED=false
+BUILD_QUICKSHELL=true
 DRY_RUN=false
 
 while (($# > 0)); do
@@ -108,8 +120,12 @@ while (($# > 0)); do
 		esac
 		shift 2
 		;;
-	--enable-fedora-gaming-repos)
-		FEDORA_GAMING_REPOS_APPROVED=true
+	--enable-ubuntu-gaming | --enable-gaming)
+		UBUNTU_GAMING_APPROVED=true
+		shift
+		;;
+	--skip-quickshell-build)
+		BUILD_QUICKSHELL=false
 		shift
 		;;
 	--dry-run)
@@ -192,102 +208,64 @@ install_herdr_profile() {
 	[[ $HERDR_INSTALL_MODE == true ]] && herdr_arch_supported
 }
 
-fedora_gaming_profile() {
-	[[ $DISTRO_ID == "fedora" && $INSTALL_PROFILE == "full" && $ARCH == "x86_64" ]]
+ubuntu_gaming_profile() {
+	[[ $DISTRO_FAMILY == "ubuntu" && $INSTALL_PROFILE == "full" && $ARCH == "x86_64" ]]
 }
 
-confirm_fedora_gaming_repositories() {
+confirm_ubuntu_gaming() {
 	local answer
 
-	if ! fedora_gaming_profile || [[ $FEDORA_GAMING_REPOS_APPROVED == true ]]; then
+	if ! ubuntu_gaming_profile || [[ $UBUNTU_GAMING_APPROVED == true ]]; then
 		return
 	fi
 	if [[ $NON_INTERACTIVE == true ]]; then
-		warn "Skipping Fedora gaming packages because third-party repositories were not approved."
-		warn "Re-run with --enable-fedora-gaming-repos to approve RPM Fusion nonfree and, on Fedora 44, the Gamescope COPR."
+		warn "Skipping gaming packages because multiverse/i386 changes were not approved."
+		warn "Re-run with --enable-ubuntu-gaming to install Steam, Gamescope, GameMode and MangoHud."
 		return
 	fi
 
-	if [[ $(dwm_fedora_release) == 45 ]]; then
-		printf 'Enable RPM Fusion nonfree for Fedora gaming packages? [y/N] '
-	else
-		printf 'Enable the %s COPR and RPM Fusion nonfree for Fedora gaming packages? [y/N] ' \
-			"$FEDORA_GAMING_COPR"
-	fi
+	printf 'Enable the multiverse component and i386 architecture for Steam and gaming tools? [y/N] '
 	read -r answer
 	case "$answer" in
 	y | Y | yes | YES)
-		FEDORA_GAMING_REPOS_APPROVED=true
+		UBUNTU_GAMING_APPROVED=true
 		;;
 	*)
-		warn "Fedora gaming repositories declined; skipping Steam, Gamescope, GameMode, and MangoHud."
+		warn "Gaming setup declined; skipping Steam, Gamescope, GameMode, and MangoHud."
 		;;
 	esac
 }
 
-configure_fedora_gaming_repositories() {
-	local fedora_release
-	local plugin_package
-	local rpmfusion_release_url
-
-	if [[ $DISTRO_ID != "fedora" || $INSTALL_PROFILE != "full" || $ARCH != "x86_64" ]]; then
-		return 1
-	fi
-	if [[ $FEDORA_GAMING_REPOS_APPROVED != true ]]; then
+configure_ubuntu_gaming_repositories() {
+	if ! ubuntu_gaming_profile || [[ $UBUNTU_GAMING_APPROVED != true ]]; then
 		return 1
 	fi
 
-	if ! command -v rpm &>/dev/null; then
-		warn "rpm is unavailable; cannot determine the Fedora release for RPM Fusion."
-		return 1
-	fi
-	fedora_release=$(rpm -E '%fedora')
-	case "$fedora_release" in
-	'' | *[!0-9]*)
-		warn "Could not determine the numeric Fedora release for RPM Fusion."
-		return 1
-		;;
-	esac
-	rpmfusion_release_url="https://mirrors.rpmfusion.org/nonfree/fedora/rpmfusion-nonfree-release-${fedora_release}.noarch.rpm"
-	info "Enabling RPM Fusion nonfree for Steam..."
-	if ! sudo dnf install -y "$rpmfusion_release_url"; then
-		warn "Could not enable RPM Fusion nonfree; skipping Fedora gaming packages."
-		return 1
+	if ! dpkg --print-foreign-architectures | command grep -Fxq i386; then
+		info "Adding the i386 architecture for 32-bit Steam libraries..."
+		sudo dpkg --add-architecture i386 || return 1
+		DWM_APT_UPDATED=0
 	fi
 
-	if [[ $fedora_release == 45 ]]; then
-		info "Using Fedora Gamescope; the Fedora 45 COPR is unavailable."
-		return 0
-	fi
-
-	if ! dnf copr --help &>/dev/null; then
-		info "Installing the DNF COPR plugin..."
-		for plugin_package in dnf5-plugins dnf-plugins-core; do
-			if install_packages "$plugin_package"; then
-				break
-			fi
-		done
-		if ! dnf copr --help &>/dev/null; then
-			warn "Could not install a working DNF COPR plugin; skipping Fedora gaming packages."
-			return 1
+	if ! apt-cache policy 2>/dev/null | command grep -q '/multiverse '; then
+		if ! command -v add-apt-repository >/dev/null 2>&1; then
+			install_packages software-properties-common || return 1
 		fi
+		info "Enabling the multiverse component..."
+		sudo add-apt-repository -y multiverse || return 1
+		DWM_APT_UPDATED=0
 	fi
-
-	info "Enabling the $FEDORA_GAMING_COPR COPR for the patched Gamescope package..."
-	if ! sudo dnf copr enable -y "$FEDORA_GAMING_COPR"; then
-		warn "Could not enable $FEDORA_GAMING_COPR; skipping Fedora gaming packages."
-		return 1
-	fi
+	dwm_apt_update_once
 }
 
-configure_fedora_gamemode_access() {
+configure_gamemode_access() {
 	local target_user
 
-	if [[ $DISTRO_ID != "fedora" || $INSTALL_PROFILE != "full" ]]; then
+	if [[ $INSTALL_PROFILE != "full" ]]; then
 		return
 	fi
 	if ! getent group gamemode >/dev/null 2>&1; then
-		warn "GameMode was not installed; skipping privileged tuning access."
+		# Ubuntu's gamemode uses polkit rather than a group; nothing to do.
 		return
 	fi
 
@@ -300,6 +278,42 @@ configure_fedora_gamemode_access() {
 	info "Adding $target_user to the gamemode group..."
 	sudo usermod -aG gamemode "$target_user"
 	warn "Log out and back in before using GameMode privileged tuning."
+}
+
+install_quickshell() {
+	if [[ $BUILD_QUICKSHELL != true ]]; then
+		info "Skipping the Quickshell source build as requested."
+		return 0
+	fi
+	if env -u DWM_TEST_MODE -u DWM_TEST_QUICKSHELL_VERSION \
+		"$REPO_DIR/scripts/dwm-quickshell-version-check" 2>/dev/null; then
+		ok "A compatible Quickshell is already installed: $(quickshell --version 2>/dev/null | head -n1)"
+		return 0
+	fi
+	info "Ubuntu does not package Quickshell; building the pinned release from source..."
+	dwm_install_package_profile quickshell-build
+	"$REPO_DIR/scripts/install-quickshell-ubuntu"
+}
+
+install_adw_gtk3_theme() {
+	local version="v6.5"
+	local url="https://github.com/lassekongo83/adw-gtk3/releases/download/${version}/adw-gtk3${version}.tar.xz"
+	local tmp_dir
+
+	if [[ -d /usr/share/themes/adw-gtk3 || -d $HOME/.local/share/themes/adw-gtk3 ]]; then
+		ok "adw-gtk3 theme is already installed."
+		return 0
+	fi
+	tmp_dir=$(mktemp -d)
+	if ! curl --fail --location --silent --show-error "$url" --output "$tmp_dir/adw-gtk3.tar.xz"; then
+		rm -rf "$tmp_dir"
+		warn "Could not download adw-gtk3 (it is not packaged by Ubuntu); continuing without it."
+		return 1
+	fi
+	sudo install -d -m 0755 /usr/share/themes
+	sudo tar -xJf "$tmp_dir/adw-gtk3.tar.xz" -C /usr/share/themes
+	rm -rf "$tmp_dir"
+	ok "adw-gtk3 GTK theme installed system-wide."
 }
 
 package_line() {
@@ -333,18 +347,21 @@ print_install_summary() {
 	printf '  Time synchronization: enable/start timesyncd unless another provider or a mask is present\n'
 	if install_recommended_profile; then
 		print_summary_profile "Recommended packages" recommended
+		if [[ $BUILD_QUICKSHELL == true ]]; then
+			printf '  Quickshell: built from source (%s) into /usr/local if missing\n' "$(sed -n 's/^QUICKSHELL_REF=//p' "$REPO_DIR/scripts/install-quickshell-ubuntu" | tr -d '"')"
+		fi
 		printf '  Gear Lever: user-scoped Flathub install (%s)\n' 'it.mijorus.gearlever'
 	else
 		printf '  Recommended packages: skipped\n'
 	fi
 	if install_optional_profile; then
 		print_summary_profile "Optional extras" optional
-		if fedora_gaming_profile; then
-			print_summary_profile "Fedora gaming packages" gaming
-			if [[ $FEDORA_GAMING_REPOS_APPROVED == true ]]; then
-				printf '  Third-party repositories: approved\n'
+		if ubuntu_gaming_profile; then
+			print_summary_profile "Gaming packages" gaming
+			if [[ $UBUNTU_GAMING_APPROVED == true ]]; then
+				printf '  multiverse + i386: approved\n'
 			else
-				printf '  Third-party repositories: require separate confirmation\n'
+				printf '  multiverse + i386: require separate confirmation\n'
 			fi
 		fi
 	else
@@ -595,7 +612,7 @@ info "Family: $DISTRO_FAMILY"
 info "Package manager: $PKG_CMD"
 info "Install profile: $INSTALL_PROFILE"
 confirm_install_summary
-confirm_fedora_gaming_repositories
+confirm_ubuntu_gaming
 
 if [[ $NON_INTERACTIVE != true ]]; then
 	"$REPO_DIR/scripts/configure-build.sh"
@@ -618,7 +635,9 @@ ok "Required build and runtime dependencies installed."
 if install_recommended_profile; then
 	info "Installing recommended desktop dependencies..."
 	dwm_install_package_profile desktop
+	dwm_install_package_profile quickshell-runtime
 	dwm_install_package_profile system-management
+	install_quickshell
 	if ! env -u DWM_TEST_MODE -u DWM_TEST_QUICKSHELL_VERSION \
 		"$REPO_DIR/scripts/dwm-quickshell-version-check"; then
 		err "The installed Quickshell build is incompatible with dwm-titus."
@@ -632,6 +651,7 @@ if install_recommended_profile; then
 		warn "Some GTK theme packages were unavailable in enabled repositories."
 	fi
 	install_nordic_gtk_theme || true
+	install_adw_gtk3_theme || true
 	dwm_install_package_profile fonts
 	ok "Recommended desktop dependencies installed."
 else
@@ -644,20 +664,19 @@ fi
 
 # ── Optional desktop extras ──────────────────────────────
 if install_optional_profile; then
-	if fedora_gaming_profile; then
-		if [[ $FEDORA_GAMING_REPOS_APPROVED != true ]]; then
-			warn "Fedora gaming packages were skipped because their repositories were not approved."
-		elif configure_fedora_gaming_repositories; then
-			info "Installing Fedora gaming packages..."
+	if ubuntu_gaming_profile; then
+		if [[ $UBUNTU_GAMING_APPROVED != true ]]; then
+			warn "Gaming packages were skipped because multiverse/i386 changes were not approved."
+		elif configure_ubuntu_gaming_repositories; then
+			info "Installing gaming packages..."
 			if ! dwm_install_available_package_profile gaming; then
-				warn "Some Fedora gaming packages were unavailable in the approved repositories."
+				warn "Some gaming packages were unavailable in the enabled repositories."
 			fi
-			configure_fedora_gamemode_access
+			configure_gamemode_access
 		else
-			warn "Fedora gaming repository setup failed; no gaming packages were installed."
+			warn "multiverse/i386 setup failed; no gaming packages were installed."
 		fi
 	fi
-	# Path is available from the COPR enabled above with explicit approval.
 	info "Installing optional desktop extras..."
 	if ! dwm_install_available_package_profile optional; then
 		warn "Some optional desktop extras were unavailable in enabled repositories."
@@ -755,7 +774,7 @@ elif ! install_optional_profile; then
 else
 	info "No display manager found - installing LightDM..."
 	dwm_install_package_profile lightdm
-	sudo systemctl enable lightdm.service
+	sudo systemctl enable lightdm.service || sudo dpkg-reconfigure lightdm
 	currentdm="lightdm"
 	ok "LightDM installed and enabled."
 fi
@@ -779,11 +798,6 @@ sudo make install \
 	XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}" \
 	XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}" \
 	XDG_STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
-# Install a low-priority DNF5 default without replacing administrator settings.
-# The main /etc/dnf/dnf.conf and later drop-ins keep precedence.
-info "Installing DNF5 defaults while preserving administrator settings."
-dnf_defaults_helper=$(make -s --no-print-directory print-dnf-defaults-helper)
-sudo /usr/bin/python3 -I "$dnf_defaults_helper" install --source "$REPO_DIR/config/dnf/40-dwm-titus.conf"
 # Seed before Gear Lever creates its AppImage MIME preference file.
 bash "$REPO_DIR/scripts/seed-default-apps.sh"
 if install_recommended_profile; then

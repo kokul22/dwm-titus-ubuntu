@@ -4,8 +4,8 @@ set -euo pipefail
 
 # shellcheck source=scripts/dwm-utils.sh
 source "$(dirname "${BASH_SOURCE[0]}")/dwm-utils.sh"
-if [[ $DISTRO_FAMILY != fedora ]]; then
-	printf 'Automatic time synchronization setup supports Fedora only.\n' >&2
+if [[ $DISTRO_FAMILY != ubuntu ]]; then
+	printf 'Automatic time synchronization setup supports Ubuntu only.\n' >&2
 	exit 1
 fi
 
@@ -16,13 +16,19 @@ manager_version=$(systemctl show --property=Version --value 2>/dev/null || true)
 # Offline/chroot systemctl supports enablement but cannot query active services.
 # Check enabled providers as well so image provisioning and repeated installs
 # never introduce a second clock discipline service.
-for provider in chronyd.service chronyd-restricted.service ntpd.service ntpsec.service openntpd.service; do
+for provider in chrony.service chronyd.service chronyd-restricted.service ntp.service ntpd.service ntpsec.service openntpd.service; do
 	if systemctl is-enabled --quiet "$provider" 2>/dev/null ||
 		{ [[ -n $manager_version ]] && systemctl is-active --quiet "$provider" 2>/dev/null; }; then
 		printf 'Preserving existing time synchronization provider: %s\n' "$provider"
 		exit 0
 	fi
 done
+
+# Ubuntu ships systemd-timesyncd as its own package (and newer releases default
+# to chrony, preserved above). Install timesyncd only when no provider exists.
+if ! dwm_package_installed systemd-timesyncd; then
+	install_packages systemd-timesyncd
+fi
 
 state=$(systemctl is-enabled systemd-timesyncd.service 2>/dev/null || true)
 case "$state" in

@@ -33,8 +33,8 @@ def terminal():
         print("No initial image update is pending. Use Settings > System for package updates.")
         return 0
     trusted(HELPER)
-    print("Initial Fedora update: measure mirrors, validate repositories, then upgrade packages.", flush=True)
-    print("Administrator authorization and DNF confirmation are required. You can decline either.", flush=True)
+    print("Initial Ubuntu update: refresh package indexes, then upgrade packages.", flush=True)
+    print("Administrator authorization and apt confirmation are required. You can decline either.", flush=True)
     result = subprocess.run(["/usr/bin/pkexec", str(HELPER), "run"])
     if result.returncode:
         print("Initial update remains pending. Close other package managers and retry dwm-initial-update.")
@@ -90,7 +90,7 @@ def watch():
         elif ready:
             dialog = Gtk.MessageDialog(
                 message_type=Gtk.MessageType.QUESTION, buttons=Gtk.ButtonsType.NONE,
-                text="Update your new Fedora desktop?")
+                text="Update your new Ubuntu desktop?")
             dialog.format_secondary_text(
                 "Repositories are reachable. Measure download mirrors and install current packages "
                 "in a terminal. Administrator authorization and transaction confirmation follow. "

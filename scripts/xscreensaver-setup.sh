@@ -1,7 +1,7 @@
 #!/bin/bash
 # ─────────────────────────────────────────────────────────
 # xscreensaver-setup.sh — Install and configure xscreensaver
-# Uses Fedora's package manager, installs xscreensaver, writes
+# Uses Ubuntu's package manager (apt), installs xscreensaver, writes
 # a sensible default config, and sets it up to start on login.
 # ─────────────────────────────────────────────────────────
 set -euo pipefail
@@ -31,16 +31,18 @@ if [[ -r $OS_RELEASE_FILE ]]; then
 	# shellcheck disable=SC1090
 	source "$OS_RELEASE_FILE"
 	DISTRO_ID=${ID:-unknown}
+	case " ${ID:-} ${ID_LIKE:-} " in *" ubuntu "*) DISTRO_ID=ubuntu ;; esac
 fi
-[[ $DISTRO_ID == fedora ]] || fail "dwm-titus supports Fedora only."
+[[ $DISTRO_ID == ubuntu ]] || fail "This dwm-titus port supports Ubuntu and Ubuntu flavours only."
 
 # ── Detect package manager and install ───────────────────
 header "Installing xscreensaver"
 
 install_pkg() {
-	command -v dnf >/dev/null 2>&1 || fail "dnf is required; dwm-titus supports Fedora only."
-	info "Installing with dnf"
-	sudo dnf install -y xscreensaver
+	command -v apt-get >/dev/null 2>&1 || fail "apt-get is required; this port supports Ubuntu only."
+	info "Installing with apt"
+	sudo apt-get update
+	sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y xscreensaver xscreensaver-data-extra xscreensaver-gl
 }
 
 if command -v xscreensaver &>/dev/null; then

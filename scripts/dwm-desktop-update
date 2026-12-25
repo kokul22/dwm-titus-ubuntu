@@ -23,7 +23,28 @@ import tempfile
 import time
 import uuid
 
-SOURCE = "https://github.com/ChrisTitusTech/dwm-titus.git"
+SOURCE_CONFIG = Path("/etc/dwm-titus/source")
+
+
+def configured_source():
+    """Return the trusted Ubuntu-port git source recorded by the installer.
+
+    Upstream dwm-titus is Fedora-only, so this port never updates from it.
+    The installer records the port checkout (or a fork URL) in a root-owned
+    /etc/dwm-titus/source file; edit that file to follow a different fork.
+    """
+    try:
+        info = SOURCE_CONFIG.lstat()
+        if stat.S_ISREG(info.st_mode) and info.st_uid == 0 and not info.st_mode & 0o022:
+            value = SOURCE_CONFIG.read_text(encoding="utf-8").strip()
+            if value and "\n" not in value and len(value) <= 4096:
+                return value
+    except (OSError, UnicodeError):
+        pass
+    return "unconfigured:dwm-titus-ubuntu"
+
+
+SOURCE = configured_source()
 UNIT = "dwm-desktop-update.service"
 ACTIVE = {"starting", "downloading", "dependencies", "building", "backing-up", "installing", "verifying", "activating", "recovering"}
 CHECK_SECONDS = 60
@@ -721,9 +742,11 @@ def drift(manifest, user, check_ownership=True):
 
 
 def missing_packages(packages):
-    return [package for package in packages if subprocess.run(
-        ["rpm", "-q", "--quiet", "--", package], stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL, timeout=10).returncode != 0]
+    def installed(package):
+        result = subprocess.run(["dpkg-query", "-W", "-f=${Status}", "--", package],
+                                capture_output=True, text=True, timeout=10)
+        return result.returncode == 0 and result.stdout.strip() == "install ok installed"
+    return [package for package in packages if not installed(package)]
 
 
 def check(force=False):
@@ -751,8 +774,10 @@ def check_bounded(force=False):
         try:
             validate_update_paths()
             validate_user_trees()
-            if not re.search(r'^ID=["\']?fedora["\']?$', Path("/etc/os-release").read_text(), re.M):
-                raise RuntimeError("Desktop updates support Fedora only")
+            if not re.search(r'^(ID=["\']?ubuntu["\']?|ID_LIKE=.*\bubuntu\b.*)$', Path("/etc/os-release").read_text(), re.M):
+                raise RuntimeError("Desktop updates support Ubuntu only")
+            if SOURCE.startswith("unconfigured:"):
+                raise RuntimeError("No Ubuntu-port update source is configured in /etc/dwm-titus/source; re-run install.sh")
             manifest_path, manifest = installation()
             user = read_json(state / "installed.json") if (state / "installed.json").exists() else {}
             if not isinstance(user, dict) or (user and not user_receipt_valid(user)):
@@ -903,8 +928,8 @@ def install_dependencies():
                     repair_args = ["keep-terminal"]
             except (OSError, subprocess.TimeoutExpired):
                 pass
-            print("Install missing desktop dependencies. Review and confirm DNF's package transaction.", flush=True)
-            # The privileged helper bounds each map/RPM/DNF operation. Wait for
+            print("Install missing desktop dependencies. Review and confirm apt's package transaction.", flush=True)
+            # The privileged helper bounds each map/dpkg/apt operation. Wait for
             # its final exit, including both transactions, so this lock cannot
             # be released while a timed-out pkexec leaves package work behind.
             run([*authorization, helper, "repair-dependencies", digest(manifest_path), *repair_args], timeout=None, capture=False)
@@ -1150,7 +1175,7 @@ def worker(operation):
                     raise RuntimeError("Downloaded revision differs from the confirmed update")
                 required = []
                 for profile in ("build", "source-update"):
-                    required.extend(sandbox_run([source / "scripts/dwm-packages.sh", "fedora", profile], readonly=(source,), cwd=source).splitlines())
+                    required.extend(sandbox_run([source / "scripts/dwm-packages.sh", "ubuntu", profile], readonly=(source,), cwd=source).splitlines())
                 if sorted(set(required)) != installed["packages"]:
                     required = sorted(set(required))
                     save_status(state, value, state="dependencies", percent=-1,

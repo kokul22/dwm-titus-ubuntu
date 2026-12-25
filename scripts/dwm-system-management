@@ -64,7 +64,7 @@ NATIVE_WATCH_SECONDS = 120
 DELEGATED_TOOLS = {
     "accounts-open": ("/usr/bin/lxqt-admin-user", "User accounts"),
     "printers-open": ("/usr/bin/system-config-printer", "Printers"),
-    "sources-open": ("/usr/bin/dnfdragora", "Software sources"),
+    "sources-open": ("/usr/bin/software-properties-gtk", "Software sources"),
 }
 PASSWORD_TERMINALS = {"alacritty": ("-e",), "kitty": (), "st": ("-e",), "xterm": ("-e",)}
 DELEGATED_ACTIONS = frozenset((*DELEGATED_TOOLS, "password-open"))
@@ -260,6 +260,9 @@ UPDATE_INFO = {
     8: ("security", "installable"),
     9: ("unknown", "blocked"),
     26: ("critical", "installable"),
+    # The PackageKit apt backend reports packages newly pulled in by an
+    # upgrade (for example a new kernel ABI package) with the INSTALL intent.
+    27: ("normal", "installable"),
 }
 PLAN_INFO = {
     # The protocol accepts transaction-result classifications only. PackageKit
@@ -2144,7 +2147,7 @@ class RegionalMutation(ServiceRead):
     def run(self):
         if self.started:
             raise RuntimeError("Regional operations are single-use")
-        read_fedora_identity()
+        read_platform_identity()
         if self.action == "locale-set":
             self.choices = validate_locale_catalog(read_locale_choices())
         try:
@@ -5737,6 +5740,23 @@ def enforce_list_budget(rows: Sequence[UpdateRow] | Sequence[PlanRow]) -> None:
         )
 
 
+def strip_apt_install_flags(package_id: str) -> str:
+    """Drop the apt backend's simulated install-reason prefix from the data field.
+
+    PackageKit's apt backend reports simulated installs as, for example,
+    ``name;version;arch;+manual:origin`` while GetUpdates reports
+    ``name;version;arch;origin``. Both describe the same candidate.
+    """
+    parts = package_id.split(";")
+    if len(parts) == 4:
+        data = parts[3]
+        for prefix in ("+manual:", "+auto:"):
+            if data.startswith(prefix):
+                parts[3] = data[len(prefix):]
+                return ";".join(parts)
+    return package_id
+
+
 def normalize_updates(packages: Sequence[Package]) -> list[UpdateRow]:
     rows: list[UpdateRow] = []
     seen: set[str] = set()
@@ -5748,7 +5768,11 @@ def normalize_updates(packages: Sequence[Package]) -> list[UpdateRow]:
             )
         seen.add(package_id)
         try:
-            severity, installability = UPDATE_INFO[int(package.info)]
+            info_value = int(package.info)
+            if info_value not in UPDATE_INFO and info_value & 0xFFFF in UPDATE_INFO:
+                # PackageKit packs the update severity into the upper 16 bits.
+                info_value &= 0xFFFF
+            severity, installability = UPDATE_INFO[info_value]
         except (KeyError, TypeError, ValueError) as error:
             raise SnapshotFailure(
                 "malformed", "PackageKit returned an unsupported update classification"
@@ -5775,7 +5799,7 @@ def normalize_plan(
     rows: list[PlanRow] = []
     seen: set[str] = set()
     for package in packages:
-        package_id = canonical_identity(package.package_id)
+        package_id = strip_apt_install_flags(canonical_identity(package.package_id))
         if package_id in seen:
             raise SnapshotFailure(
                 "malformed", "PackageKit returned a duplicate plan identity"
@@ -5793,7 +5817,7 @@ def normalize_plan(
         )
 
     requested = set(requested_ids)
-    # DNF5 GetUpdates includes install actions as well as upgrades. Preserve
+    # PackageKit GetUpdates (apt backend) includes install actions as well as upgrades. Preserve
     # those simulated actions, but do not admit an unrequested update identity.
     represented = {row.package_id for row in rows
                    if row.package_id in requested and row.action in {"install", "update"}}
@@ -6407,7 +6431,7 @@ class NativeSnapshotSources:
 
     def admission(self):
         """Check advisory native admission without PackageKit, logind, or a lease."""
-        read_fedora_identity()
+        read_platform_identity()
         try:
             with open_journal_directory() as chain:
                 with open_writable_journal(chain) as journal:
@@ -6837,15 +6861,22 @@ def build_snapshot(backend: UpdateBackend, *,
 
 
 def packagekit_security_floor(
-    version: str, release: str, fedora_release: str,
+    version: str, release: str, ubuntu_release: str,
     daemon_version: tuple[int, int, int], compare: Callable,
 ) -> bool:
-    """Use RPM ordering, including Fedora 44's explicitly patched backport."""
+    """Use Debian version ordering, including Ubuntu's patched 1.3.4 backport.
+
+    ``version`` is the upstream version and ``release`` the Debian revision of
+    the installed packagekit package (for example ``1.3.4`` and
+    ``3ubuntu1.2``). ``compare`` follows apt_pkg.version_compare semantics.
+    Ubuntu fixed the transaction-flag TOCTOU race (LP: #2148512) in
+    1.3.4-3ubuntu1, the equivalent of Fedora's 1.3.4-3.fc44 backport.
+    """
     if (
         not isinstance(version, str) or not isinstance(release, str)
         or len(version) > 128 or len(release) > 128
-        or re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:[~^][0-9A-Za-z.+_-]+)?", version) is None
-        or re.fullmatch(r"[0-9A-Za-z.+_~^-]+", release) is None
+        or re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:[~^+][0-9A-Za-z.+_~-]+)?", version) is None
+        or re.fullmatch(r"[0-9A-Za-z.+_~^-]*", release) is None
         or not isinstance(daemon_version, tuple) or len(daemon_version) != 3
         or any(type(value) is not int or not 0 <= value <= G_MAXUINT for value in daemon_version)
     ):
@@ -6853,15 +6884,14 @@ def packagekit_security_floor(
     numeric = re.match(r"([0-9]+)\.([0-9]+)\.([0-9]+)", version)
     if tuple(int(value) for value in numeric.groups()) != daemon_version:
         return False
-    candidate = ("0", version, release)
-    return compare(candidate, ("0", "1.3.5", "0")) >= 0 or (
-        fedora_release == "44" and version == "1.3.4"
-        and re.fullmatch(r"[0-9]+(?:\.[0-9]+)*\.fc44(?:\.[0-9]+)*", release) is not None
-        and compare(candidate, ("0", "1.3.4", "3.fc44")) >= 0
+    candidate = f"{version}-{release}" if release else version
+    return compare(candidate, "1.3.5") >= 0 or (
+        version == "1.3.4" and "ubuntu" in release
+        and compare(candidate, "1.3.4-3ubuntu1") >= 0
     )
 
 
-def read_fedora_identity() -> dict[str, str]:
+def read_platform_identity() -> dict[str, str]:
     """Read only the fixed platform identity keys; never evaluate shell content."""
     try:
         with open("/etc/os-release", "rb") as source:
@@ -6871,17 +6901,22 @@ def read_fedora_identity() -> dict[str, str]:
         identity = {}
         for line in data.decode("utf-8").splitlines():
             key = line.partition("=")[0]
-            if key not in {"ID", "VERSION_ID"}:
+            if key not in {"ID", "ID_LIKE", "VERSION_ID"}:
                 continue
             fields = shlex.split(line, comments=False)
             if len(fields) != 1 or key in identity or "=" not in fields[0]:
                 raise ValueError
             identity[key] = fields[0].partition("=")[2]
-        if identity.get("ID") != "fedora":
-            raise SnapshotFailure("unsupported", "System changes are supported only on Fedora", "unsupported")
+        family = {identity.get("ID", ""), *identity.get("ID_LIKE", "").split()}
+        if "ubuntu" not in family:
+            raise SnapshotFailure("unsupported", "System changes are supported only on Ubuntu", "unsupported")
         return identity
     except (OSError, UnicodeError, ValueError) as error:
-        raise SnapshotFailure("unsupported", "Fedora platform identity is unavailable", "unsupported") from error
+        raise SnapshotFailure("unsupported", "Ubuntu platform identity is unavailable", "unsupported") from error
+
+
+# Compatibility alias for callers that predate the Ubuntu port.
+read_fedora_identity = read_platform_identity
 
 
 def recover_journal_active(
@@ -7760,32 +7795,36 @@ class PackageKitBackend:
 
     def require_mutation_safe(self) -> None:
         """Keep discovery readable while rejecting unknown or vulnerable mutation owners."""
-        identity = read_fedora_identity()
+        identity = read_platform_identity()
         try:
-            import rpm
+            import apt_pkg
         except ImportError as error:
-            raise SnapshotFailure("missing-provider", "System RPM bindings are unavailable", "unavailable") from error
+            raise SnapshotFailure("missing-provider", "System apt bindings (python3-apt) are unavailable", "unavailable") from error
         try:
-            headers = []
-            for header in rpm.TransactionSet().dbMatch("name", "PackageKit"):
-                headers.append(header)
-                if len(headers) > 1:
-                    break
-            if len(headers) != 1 or headers[0]["epoch"] not in (None, 0):
+            apt_pkg.init_system()
+            status = subprocess.run(
+                ["dpkg-query", "-W", "-f=${Status}\t${Version}", "packagekit"],
+                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                text=True, timeout=10, check=True).stdout
+            state, _, full_version = status.partition("\t")
+            if state != "install ok installed" or not full_version:
                 raise ValueError
+            if ":" in full_version.partition("-")[0]:
+                raise ValueError
+            upstream, _, revision = full_version.rpartition("-") if "-" in full_version else (full_version, "", "")
             values = self._call(PACKAGEKIT_PATH, PROPERTIES_INTERFACE, "GetAll",
                 self.GLib.Variant("(s)", (PACKAGEKIT_INTERFACE,)), time.monotonic() + 10).unpack()
             if len(values) != 1 or not isinstance(values[0], dict):
                 raise ValueError
             properties = values[0]
             version = tuple(properties.get(key) for key in ("VersionMajor", "VersionMinor", "VersionMicro"))
-            if not packagekit_security_floor(headers[0]["version"], headers[0]["release"],
-                                            identity.get("VERSION_ID", ""), version, rpm.labelCompare):
+            if not packagekit_security_floor(upstream, revision,
+                                            identity.get("VERSION_ID", ""), version, apt_pkg.version_compare):
                 raise ValueError
             if version == (1, 3, 4):
                 self._require_running_backport_identity()
-        except (OSError, ValueError, TypeError, KeyError, rpm.error) as error:
-            raise SnapshotFailure("unsupported", "PackageKit requires 1.3.5 or Fedora 44 security backport 1.3.4-3.fc44", "unsupported") from error
+        except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError) as error:
+            raise SnapshotFailure("unsupported", "PackageKit requires 1.3.5 or Ubuntu security backport 1.3.4-3ubuntu1", "unsupported") from error
 
     def _require_running_backport_identity(self) -> None:
         """A release-only security fix needs more than the daemon's semantic version."""
@@ -7817,9 +7856,9 @@ class PackageKitBackend:
             if bus_identity("GetNameOwner", PACKAGEKIT_NAME) != owner:
                 raise ValueError
         except (OSError, ValueError, TypeError, self.GLib.Error, SnapshotFailure) as error:
-            # Some Fedora procfs policies deny this read to session clients.
+            # Some procfs policies deny this read to session clients.
             # Do not elevate or guess that a same-version daemon was restarted.
-            raise SnapshotFailure("unsupported", "Cannot verify the running PackageKit security backport; update PackageKit to 1.3.5 or newer using Fedora DNF, then reboot and reload Settings", "unsupported") from error
+            raise SnapshotFailure("unsupported", "Cannot verify the running PackageKit security backport; update PackageKit with apt (sudo apt update && sudo apt upgrade), then reboot and reload Settings", "unsupported") from error
 
     def create_mutation(self) -> str:
         """Create and configure an empty transaction, without invoking package work."""
@@ -9113,7 +9152,7 @@ def run_native_command(action: str, argument: str, generation: str,
                 error_writer((message + "\n").encode("ascii"))
 
     try:
-        read_fedora_identity()
+        read_platform_identity()
         boot_id = read_boot_id()
         with open_journal_directory() as chain:
             initialize_journal_layout(chain.directory_descriptor, boot_id)
