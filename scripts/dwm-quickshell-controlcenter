@@ -1645,7 +1645,10 @@ restart_quickshell() {
 
 	pkill -x quickshell 2>/dev/null || true
 	if command -v quickshell >/dev/null 2>&1; then
-		launch_background quickshell --no-duplicate
+		# dwm is X11-only; never let a caller's Wayland env leak into apps
+		# launched from the panel (Electron/Chromium would pick Wayland and exit).
+		launch_background env -u WAYLAND_DISPLAY XDG_SESSION_TYPE=x11 \
+			quickshell --no-duplicate
 		notify "Quickshell restarted"
 	else
 		printf 'quickshell is not installed\n' >&2
