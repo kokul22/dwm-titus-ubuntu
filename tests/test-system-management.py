@@ -31,6 +31,9 @@ from unittest import mock
 REPO = pathlib.Path(__file__).resolve().parent.parent
 PROVIDER_PATH = REPO / "scripts" / "dwm-system-management"
 sys.dont_write_bytecode = True
+# These tests exercise the firewalld provider; ufw is selected only on hosts
+# where firewalld is absent.
+os.environ["DWM_FIREWALL_UNIT"] = "firewalld.service"
 SPEC = importlib.util.spec_from_loader(
     "dwm_system_management",
     importlib.machinery.SourceFileLoader("dwm_system_management", str(PROVIDER_PATH)),
@@ -441,7 +444,8 @@ class LocalSecurityTests(unittest.TestCase):
                 mock.patch.object(provider.os, "listdir", side_effect=AssertionError("Unexpected enumeration")), \
                 mock.patch.object(provider.os, "scandir", side_effect=AssertionError("Unexpected enumeration")), \
                 mock.patch.object(provider.subprocess, "Popen", side_effect=AssertionError("Unexpected subprocess")), \
-                mock.patch.object(provider, "open_journal_directory", side_effect=AssertionError("Unexpected journal")):
+                mock.patch.object(provider, "open_journal_directory", side_effect=AssertionError("Unexpected journal")), \
+                mock.patch.object(provider, "read_apparmor_status", return_value=None):
             result = provider.read_selinux_status() if kind == "selinux" else provider.read_secure_boot_status()
         self.assertTrue(all(stream.closed for stream in streams))
         self.assertEqual(len(opened), len(set(opened)))
@@ -795,7 +799,7 @@ class ScreenLockTests(unittest.TestCase):
                         script.chmod(0o700)
                     def launch(command, **options):
                         options["env"] = dict(options["env"], PATH=directory + ":/usr/bin:/bin",
-                            HOME=directory, XDG_CONFIG_HOME=directory, XDG_DATA_HOME=directory)
+                            XDG_SEAT_PATH="/org/freedesktop/DisplayManager/Seat0", HOME=directory, XDG_CONFIG_HOME=directory, XDG_DATA_HOME=directory)
                         return popen(command, **options)
                     try:
                         with mock.patch.object(provider.subprocess, "Popen", side_effect=launch):

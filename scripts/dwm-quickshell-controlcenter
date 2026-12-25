@@ -271,22 +271,57 @@ write_power_config() {
 	power_config_managed=1
 }
 
+# light-locker needs LightDM to unlock. Under GDM or SDDM, use dwm-xss-locker
+# (xss-lock plus i3lock), which reads the same apps.light-locker settings.
+power_locker_backend() {
+	case ${DWM_LOCK_BACKEND:-} in
+	light-locker) printf 'light-locker\n'; return ;;
+	i3lock) printf 'xss\n'; return ;;
+	esac
+	case ${XDG_SEAT_PATH:-} in
+	/org/freedesktop/DisplayManager/*) printf 'light-locker\n' ;;
+	*) printf 'xss\n' ;;
+	esac
+}
+
+power_locker_process() {
+	if [ "$(power_locker_backend)" = light-locker ]; then
+		printf 'light-locker\n'
+	else
+		printf 'dwm-xss-locker\n'
+	fi
+}
+
+power_locker_available() {
+	# The apps.light-locker schema comes from the light-locker package.
+	command -v light-locker >/dev/null 2>&1 || return 1
+	[ "$(power_locker_backend)" = light-locker ] && return 0
+	command -v dwm-xss-locker >/dev/null 2>&1 &&
+		command -v xss-lock >/dev/null 2>&1 &&
+		command -v i3lock >/dev/null 2>&1
+}
+
 configured_light_locker_running() {
 	# Commas separate procps environment alternatives; no DISPLAY is no evidence.
 	case ${DISPLAY:-} in '' | *,*) return 1 ;; esac
 	command -v pgrep >/dev/null 2>&1 || return 1
-	run_bounded 3 pgrep -u "$(id -u)" -x light-locker --env "DISPLAY=$DISPLAY" >/dev/null 2>&1
+	run_bounded 3 pgrep -u "$(id -u)" -x "$(power_locker_process)" --env "DISPLAY=$DISPLAY" >/dev/null 2>&1
 }
 
 start_configured_light_locker() {
 	command -v light-locker >/dev/null 2>&1 || return 0
+	power_locker_available || return 1
 	case ${DISPLAY:-} in '' | *,*) return 1 ;; esac
 
 	if configured_light_locker_running; then
 		return 0
 	fi
 
-	light-locker >/dev/null 2>&1 &
+	if [ "$(power_locker_backend)" = light-locker ]; then
+		light-locker >/dev/null 2>&1 &
+	else
+		dwm-xss-locker >/dev/null 2>&1 &
+	fi
 	command -v pgrep >/dev/null 2>&1 || return 0
 	power_attempt=0
 	while [ "$power_attempt" -lt 20 ]; do
@@ -304,7 +339,7 @@ stop_configured_light_locker() {
 	command -v pkill >/dev/null 2>&1 || return 0
 
 	if configured_light_locker_running; then
-		run_bounded 3 pkill -u "$(id -u)" -x light-locker --env "DISPLAY=$DISPLAY" || return 1
+		run_bounded 3 pkill -u "$(id -u)" -x "$(power_locker_process)" --env "DISPLAY=$DISPLAY" || return 1
 		power_attempt=0
 		while [ "$power_attempt" -lt 40 ]; do
 			if ! configured_light_locker_running; then
@@ -333,7 +368,13 @@ power_apply_lock_settings() {
 
 	if command -v xset >/dev/null 2>&1; then
 		if [ "$power_lock_enabled" = 1 ]; then
-			run_bounded 15 xset s "$power_lock_timeout" || power_status=1
+			if [ "$(power_locker_backend)" = xss ] && [ "${power_lock_after:-0}" -gt 0 ] 2>/dev/null; then
+				# xss-lock locks at the screensaver cycle, lock_after seconds
+				# after blanking, matching light-locker's delay.
+				run_bounded 15 xset s "$power_lock_timeout" "$power_lock_after" || power_status=1
+			else
+				run_bounded 15 xset s "$power_lock_timeout" || power_status=1
+			fi
 		else
 			run_bounded 15 xset s off || power_status=1
 			run_bounded 15 xset s noblank || power_status=1
@@ -343,7 +384,7 @@ power_apply_lock_settings() {
 	fi
 
 	if [ "$power_lock_enabled" = 1 ]; then
-		if command -v light-locker >/dev/null 2>&1 &&
+		if power_locker_available &&
 			command -v gsettings >/dev/null 2>&1 &&
 			run_bounded 15 gsettings set apps.light-locker lock-after-screensaver "$power_lock_after" &&
 			run_bounded 15 gsettings set apps.light-locker lock-on-suspend true; then
@@ -428,7 +469,7 @@ power_status() {
 	power_lock_available=0
 	power_live_lock_after=$power_lock_after
 	power_live_lock_on_suspend=unknown
-	if [ "$power_xset_available" = 1 ] && command -v light-locker >/dev/null 2>&1 &&
+	if [ "$power_xset_available" = 1 ] && power_locker_available &&
 		command -v gsettings >/dev/null 2>&1 &&
 		power_gsettings_value=$(run_bounded 3 gsettings get apps.light-locker lock-after-screensaver 2>/dev/null) &&
 		power_gsettings_suspend=$(run_bounded 3 gsettings get apps.light-locker lock-on-suspend 2>/dev/null); then
@@ -834,7 +875,7 @@ power_snapshot_suspend() {
 }
 
 power_lock_record() {
-	printf 'power-lock\t%s\t%s\t%s\t%s\tuser-session\tlight-locker automatic locking\n' \
+	printf 'power-lock\t%s\t%s\t%s\t%s\tuser-session\tlight-locker or xss-lock automatic locking\n' \
 		"$(if [ "$(power_row_value lock_malformed)" = 1 ]; then printf partial; elif [ "$(power_row_value lock_available)" = 1 ]; then printf available; else printf unavailable; fi)" \
 		"$([ "$(power_row_value lock_enabled)" = 1 ] && printf yes || printf no)" \
 		"$(power_row_value lock_timeout)" \

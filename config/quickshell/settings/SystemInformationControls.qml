@@ -21,8 +21,8 @@ ColumnLayout {
         {id: "uptime-seconds", label: "Uptime"}
     ]
     readonly property var security: [
-        {id: "selinux", label: "SELinux"}, {id: "secure-boot", label: "Secure Boot"},
-        {id: "firewalld", label: "Firewall service"}, {id: "root-encryption", label: "Root filesystem encryption"},
+        {id: "selinux", label: "SELinux / AppArmor"}, {id: "secure-boot", label: "Secure Boot"},
+        {id: "firewalld", label: "Firewall service (firewalld / ufw)"}, {id: "root-encryption", label: "Root filesystem encryption"},
         {id: "screen-lock", label: "Automatic screen lock"}
     ]
 

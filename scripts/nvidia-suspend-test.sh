@@ -84,7 +84,7 @@ if grep -q "nvidia_drm.modeset=1" /proc/cmdline 2>/dev/null; then
 	pass "nvidia_drm.modeset=1 set in kernel command line"
 else
 	# Check modprobe config
-	if grep -rq "modeset=1" /etc/modprobe.d/*nvidia* 2>/dev/null; then
+	if grep -rqs "modeset=1" /etc/modprobe.d/*nvidia* /usr/lib/modprobe.d/*nvidia* /lib/modprobe.d/*nvidia* 2>/dev/null; then
 		pass "nvidia_drm modeset=1 set via modprobe.d"
 	else
 		fail "nvidia_drm.modeset=1 NOT set — required for suspend/resume"
@@ -92,7 +92,7 @@ else
 fi
 
 # Verify runtime value
-MODESET_VAL=$(sudo cat /sys/module/nvidia_drm/parameters/modeset 2>/dev/null || echo "unreadable")
+MODESET_VAL=$(cat /sys/module/nvidia_drm/parameters/modeset 2>/dev/null || echo "unreadable")
 if [[ "$MODESET_VAL" == "Y" ]]; then
 	pass "nvidia_drm modeset active at runtime (Y)"
 elif [[ "$MODESET_VAL" == "N" ]]; then
@@ -102,7 +102,7 @@ else
 fi
 
 # Check fbdev
-FBDEV_VAL=$(sudo cat /sys/module/nvidia_drm/parameters/fbdev 2>/dev/null || echo "unreadable")
+FBDEV_VAL=$(cat /sys/module/nvidia_drm/parameters/fbdev 2>/dev/null || echo "unreadable")
 if [[ "$FBDEV_VAL" == "Y" ]]; then
 	pass "nvidia_drm fbdev enabled (Y)"
 elif [[ "$FBDEV_VAL" == "N" ]]; then
@@ -114,9 +114,13 @@ fi
 # ─── PreserveVideoMemoryAllocations ─────────────────────────────────────────────
 header "PreserveVideoMemoryAllocations"
 
-# Check modprobe config
-if grep -rq "NVreg_PreserveVideoMemoryAllocations=1" /etc/modprobe.d/ 2>/dev/null; then
+# Check modprobe config (Ubuntu's driver packages use /usr/lib/modprobe.d, and
+# recent drivers enable this by default without any modprobe option)
+MODPROBE_DIRS=(/etc/modprobe.d /usr/lib/modprobe.d /lib/modprobe.d)
+if grep -rqs "NVreg_PreserveVideoMemoryAllocations=1" "${MODPROBE_DIRS[@]}" 2>/dev/null; then
 	pass "NVreg_PreserveVideoMemoryAllocations=1 configured in modprobe.d"
+elif grep -qs "PreserveVideoMemoryAllocations: 1" /proc/driver/nvidia/params; then
+	pass "PreserveVideoMemoryAllocations enabled by the driver default"
 else
 	fail "NVreg_PreserveVideoMemoryAllocations=1 NOT in /etc/modprobe.d/ — VRAM won't be preserved"
 fi
@@ -134,7 +138,10 @@ else
 fi
 
 # Check TemporaryFilePath
-TEMP_PATH=$(grep -r "NVreg_TemporaryFilePath" /etc/modprobe.d/ 2>/dev/null | head -1 | sed -n 's/.*NVreg_TemporaryFilePath=\([^ ]*\).*/\1/p' || echo "")
+TEMP_PATH=$(grep -rs "NVreg_TemporaryFilePath" "${MODPROBE_DIRS[@]}" 2>/dev/null | head -1 | sed -n 's/.*NVreg_TemporaryFilePath=\([^ ]*\).*/\1/p' || echo "")
+if [[ -z "$TEMP_PATH" ]]; then
+	TEMP_PATH=$(sed -n 's/^TemporaryFilePath: "\(.*\)"$/\1/p' /proc/driver/nvidia/params 2>/dev/null | head -1)
+fi
 if [[ -n "$TEMP_PATH" ]]; then
 	if [[ -d "$TEMP_PATH" ]]; then
 		pass "NVreg_TemporaryFilePath=${TEMP_PATH} (exists)"
@@ -151,7 +158,11 @@ header "NVIDIA Suspend Interface"
 if [[ -f /proc/driver/nvidia/suspend ]]; then
 	pass "/proc/driver/nvidia/suspend exists"
 else
-	fail "/proc/driver/nvidia/suspend MISSING — nvidia suspend/resume cannot work"
+	if [[ -f /proc/driver/nvidia/suspend_depth ]]; then
+		pass "/proc/driver/nvidia/suspend_depth exists (newer drivers suspend through the kernel PM path)"
+	else
+		fail "/proc/driver/nvidia/suspend MISSING — nvidia suspend/resume cannot work"
+	fi
 fi
 
 # ─── nvidia-sleep.sh ─────────────────────────────────────────────────────────────
@@ -200,12 +211,17 @@ PERSIST_ACTIVE=$(systemctl is-active nvidia-persistenced.service 2>/dev/null || 
 
 if [[ "$PERSIST_ENABLED" == "enabled" ]]; then
 	pass "nvidia-persistenced.service enabled"
+elif [[ "$PERSIST_ENABLED" == "static" ]]; then
+	# Ubuntu ships the unit as static; udev/driver packaging starts it on demand.
+	info "nvidia-persistenced.service is static (started on demand by the driver packaging)"
 else
 	fail "nvidia-persistenced.service NOT enabled — run: sudo systemctl enable nvidia-persistenced.service"
 fi
 
 if [[ "$PERSIST_ACTIVE" == "active" ]]; then
 	pass "nvidia-persistenced.service running"
+elif [[ "$PERSIST_ENABLED" == "static" ]]; then
+	info "nvidia-persistenced.service not running (optional on Ubuntu)"
 else
 	fail "nvidia-persistenced.service NOT running — run: sudo systemctl start nvidia-persistenced.service"
 fi
@@ -247,7 +263,21 @@ else
 		if grep -rq "nvidia" /etc/dracut.conf.d/ 2>/dev/null; then
 			pass "nvidia referenced in dracut config"
 		else
-			warn "nvidia not found in dracut config — may need add_drivers+=\" nvidia nvidia_modeset nvidia_uvm nvidia_drm \""
+			if grep -qsE '^(ID|ID_LIKE)=.*(ubuntu|debian)' /etc/os-release; then
+				info "nvidia not in dracut config (optional on Ubuntu; only needed for early KMS)"
+			else
+				warn "nvidia not found in dracut config — may need add_drivers+=\" nvidia nvidia_modeset nvidia_uvm nvidia_drm \""
+			fi
+		fi
+	fi
+
+	# Ubuntu/Debian: initramfs-tools
+	if [[ -d /etc/initramfs-tools ]]; then
+		info "initramfs-tools detected (Ubuntu/Debian)"
+		if grep -qsE "^[[:space:]]*nvidia" /etc/initramfs-tools/modules; then
+			pass "nvidia listed in /etc/initramfs-tools/modules"
+		else
+			info "nvidia not listed in /etc/initramfs-tools/modules (Ubuntu normally loads it after boot; add nvidia nvidia_modeset nvidia_uvm nvidia_drm there and run: sudo update-initramfs -u for early KMS)"
 		fi
 	fi
 fi
@@ -255,7 +285,7 @@ fi
 # Verify modules in current initramfs image
 INITRAMFS="/boot/initramfs-$(uname -r | sed 's/-[0-9]*-/-/').img"
 # Try common naming patterns
-for img in "/boot/initramfs-linux-lts.img" "/boot/initramfs-linux.img" "/boot/initramfs-$(uname -r).img" "$INITRAMFS"; do
+for img in "/boot/initramfs-linux-lts.img" "/boot/initramfs-linux.img" "/boot/initramfs-$(uname -r).img" "/boot/initrd.img-$(uname -r)" "$INITRAMFS"; do
 	if [[ -f "$img" ]]; then
 		INITRAMFS="$img"
 		break
@@ -280,10 +310,22 @@ elif [[ -f "$INITRAMFS" ]] && command -v lsinitrd &>/dev/null; then
 	if [[ -n "$NVIDIA_KO" ]]; then
 		pass "nvidia modules found in initramfs (dracut)"
 	else
-		fail "NO nvidia modules in initramfs (dracut)"
+		if grep -qsE '^(ID|ID_LIKE)=.*(ubuntu|debian)' /etc/os-release; then
+			info "No nvidia modules in initramfs (dracut); normal on Ubuntu, where the driver loads after boot"
+		else
+			fail "NO nvidia modules in initramfs (dracut)"
+		fi
+	fi
+elif [[ -f "$INITRAMFS" ]] && command -v lsinitramfs &>/dev/null; then
+	info "Checking initramfs (initramfs-tools): ${INITRAMFS}"
+	NVIDIA_KO=$(lsinitramfs "$INITRAMFS" 2>/dev/null | grep "nvidia.*\.ko" || true)
+	if [[ -n "$NVIDIA_KO" ]]; then
+		pass "nvidia modules found in initramfs (initramfs-tools)"
+	else
+		info "No nvidia modules in initramfs; normal on Ubuntu, where the driver loads after boot"
 	fi
 else
-	warn "Could not verify initramfs contents (image not found or no lsinitcpio/lsinitrd)"
+	warn "Could not verify initramfs contents (image not found or no lsinitcpio/lsinitrd/lsinitramfs)"
 fi
 
 # ─── Sleep Mode ──────────────────────────────────────────────────────────────────

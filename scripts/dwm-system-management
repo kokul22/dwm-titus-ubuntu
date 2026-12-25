@@ -48,6 +48,8 @@ ENCRYPTION_RECORDS = 1024
 SECURITY_FILES = {
     "selinux-runtime": ("/sys/fs/selinux/enforce", 1),
     "selinux-config": ("/etc/selinux/config", 64 * 1024),
+    # Ubuntu uses AppArmor instead of SELinux; the kernel reports Y or N here.
+    "apparmor-runtime": ("/sys/module/apparmor/parameters/enabled", 2),
     "secure-boot": ("/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c", 5),
 }
 MAX_LIST_RECORDS = 4096
@@ -239,7 +241,23 @@ SYSTEMD_NAME = "org.freedesktop.systemd1"
 SYSTEMD_PATH = "/org/freedesktop/systemd1"
 SYSTEMD_MANAGER = "org.freedesktop.systemd1.Manager"
 CUPS_UNITS = ("cups.service", "cups.socket")
-WATCH_UNIT_SETS = {"printers": CUPS_UNITS, "security": ("firewalld.service",)}
+
+
+def select_firewall_unit() -> str:
+    """Fedora ships firewalld; Ubuntu ships ufw. Prefer whichever unit is installed."""
+    override = os.environ.get("DWM_FIREWALL_UNIT", "")
+    if override in ("firewalld.service", "ufw.service"):
+        return override
+    for unit in ("firewalld.service", "ufw.service"):
+        for directory in ("/etc/systemd/system", "/usr/lib/systemd/system", "/lib/systemd/system"):
+            if os.path.exists(os.path.join(directory, unit)):
+                return unit
+    return "firewalld.service"
+
+
+FIREWALL_UNIT = select_firewall_unit()
+FIREWALL_NAME = "ufw" if FIREWALL_UNIT == "ufw.service" else "Firewalld"
+WATCH_UNIT_SETS = {"printers": CUPS_UNITS, "security": (FIREWALL_UNIT,)}
 CUPS_READ_SECONDS = 10
 UNIT_REPLY_TYPE = "(a(ssssssouso))"
 UNIT_REPLY_BYTES = 64 * 1024
@@ -452,6 +470,20 @@ def read_security_bytes(kind: str) -> bytes:
     return data
 
 
+def read_apparmor_status() -> InformationState | None:
+    """Report AppArmor (Ubuntu's mandatory access control) when SELinux is absent."""
+    try:
+        runtime = read_security_bytes("apparmor-runtime").strip()
+    except OSError as error:
+        if error.errno in (errno.ENOENT, errno.ENOTDIR):
+            return None
+        raise
+    if runtime not in (b"Y", b"N"):
+        raise SnapshotFailure("malformed", "AppArmor runtime state is malformed")
+    return InformationState("available", "enabled" if runtime == b"Y" else "disabled",
+                            "AppArmor kernel module state (SELinux is not used)")
+
+
 def read_selinux_status() -> InformationState:
     """Use runtime enforcement; only an absent interface permits config fallback."""
     try:
@@ -465,7 +497,16 @@ def read_selinux_status() -> InformationState:
                 raise SnapshotFailure("malformed", "SELinux runtime state is malformed")
             return InformationState("available", "enforcing" if runtime == b"1" else "permissive",
                                     "SELinux kernel enforcement state")
-        data = read_security_bytes("selinux-config")
+        try:
+            data = read_security_bytes("selinux-config")
+        except OSError as error:
+            # Neither SELinux interface exists (Ubuntu): report AppArmor instead.
+            if error.errno not in (errno.ENOENT, errno.ENOTDIR):
+                raise
+            apparmor = read_apparmor_status()
+            if apparmor is None:
+                raise
+            return apparmor
         lines = []
         for line in data.splitlines():
             key, separator, value = line.partition(b"=")
@@ -1590,7 +1631,7 @@ class CupsRead(ServiceRead):
 class FirewalldRead(ServiceRead):
     """Read the ActiveState field of one fixed unit without activating it."""
 
-    label = "Firewalld status"
+    label = f"{FIREWALL_NAME} status"
 
     def connected(self, _source, result, _data):
         if not self.pending():
@@ -1600,7 +1641,7 @@ class FirewalldRead(ServiceRead):
             self.connection.set_exit_on_close(False)
             if self.pending():
                 self.connection.call(SYSTEMD_NAME, SYSTEMD_PATH, SYSTEMD_MANAGER, "ListUnitsByNames",
-                    self.GLib.Variant("(as)", (["firewalld.service"],)), self.GLib.VariantType.new(UNIT_REPLY_TYPE),
+                    self.GLib.Variant("(as)", ([FIREWALL_UNIT],)), self.GLib.VariantType.new(UNIT_REPLY_TYPE),
                     self.Gio.DBusCallFlags.NO_AUTO_START, max(1, int((self.deadline - time.monotonic()) * 1000)),
                     self.cancellable, self.replied, None)
         except self.GLib.Error as error:
@@ -1613,19 +1654,19 @@ class FirewalldRead(ServiceRead):
             unit = decode_unit_state(connection.call_finish(result))
             if unit.load == "not-found":
                 if (unit.active, unit.sub) != ("inactive", "dead"):
-                    raise SnapshotFailure("malformed", "Firewalld absence state is inconsistent")
-                state = InformationState("unsupported", "unknown", "Firewalld unit is absent", "missing-provider")
+                    raise SnapshotFailure("malformed", f"{FIREWALL_NAME} absence state is inconsistent")
+                state = InformationState("unsupported", "unknown", f"{FIREWALL_NAME} unit is absent", "missing-provider")
             elif unit.active in ("active", "inactive"):
                 state = InformationState("available", "enabled" if unit.active == "active" else "disabled",
-                    "Firewalld service only; other firewall rules and managers are not assessed")
+                    f"{FIREWALL_NAME} service only; other firewall rules and managers are not assessed")
             else:
-                state = InformationState("partial", "unknown", "Firewalld service is failed or transitioning", "internal")
+                state = InformationState("partial", "unknown", f"{FIREWALL_NAME} service is failed or transitioning", "internal")
             if self.pending():
                 self.finish(value=state)
         except self.GLib.Error as error:
             if self.pending():
                 if self.Gio.dbus_error_get_remote_error(error) == "org.freedesktop.systemd1.NoSuchUnit":
-                    self.fail(SnapshotFailure("missing-provider", "Firewalld unit is absent", "unsupported"))
+                    self.fail(SnapshotFailure("missing-provider", f"{FIREWALL_NAME} unit is absent", "unsupported"))
                 else:
                     self.fail(self.bus_failure(error))
         except SnapshotFailure as error:

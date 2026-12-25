@@ -2,6 +2,10 @@
 
 set -eu
 
+# These cases exercise the LightDM (light-locker) locking backend.
+XDG_SEAT_PATH=/org/freedesktop/DisplayManager/Seat0
+export XDG_SEAT_PATH
+
 DWM_AUTOSTART_NO_INPUT_WATCH=1
 export DWM_AUTOSTART_NO_INPUT_WATCH
 # These displays are mocked, not live X servers. Do not let the real wallpaper

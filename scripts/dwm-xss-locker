@@ -1,0 +1,71 @@
+#!/bin/sh
+# dwm-xss-locker - automatic screen locking for sessions not started by LightDM.
+#
+# light-locker relies on LightDM to unlock; under GDM (Ubuntu's default
+# display manager) or SDDM it leaves a black "session is locked" screen with no
+# way back. This daemon stands in for light-locker there: it reads the same
+# apps.light-locker GSettings keys the Control Center writes and runs xss-lock
+# with i3lock, so idle, loginctl and suspend locking keep working.
+#
+#   lock-after-screensaver = N  lock N seconds after the X screensaver blanks
+#                               (0 disables idle locking)
+#   lock-on-suspend = true      lock before suspend/hibernate
+set -eu
+
+for tool in xss-lock i3lock gsettings xset; do
+	command -v "$tool" >/dev/null 2>&1 || {
+		printf 'dwm-xss-locker: %s is required\n' "$tool" >&2
+		exit 1
+	}
+done
+
+locker_color=${DWM_LOCK_COLOR:-2e3440}
+xss_pid=
+
+read_settings() {
+	lock_after=$(gsettings get apps.light-locker lock-after-screensaver 2>/dev/null | awk '{print $NF}')
+	case $lock_after in '' | *[!0-9]*) lock_after=0 ;; esac
+	lock_on_suspend=$(gsettings get apps.light-locker lock-on-suspend 2>/dev/null || echo true)
+}
+
+stop_xss() {
+	if [ -n "$xss_pid" ]; then
+		kill "$xss_pid" 2>/dev/null || true
+		wait "$xss_pid" 2>/dev/null || true
+		xss_pid=
+	fi
+}
+
+start_xss() {
+	read_settings
+	set --
+	[ "$lock_on_suspend" = true ] || set -- --ignore-sleep
+	if [ "$lock_after" -gt 0 ]; then
+		# The X screensaver blanks at its timeout (set by the Control Center)
+		# and "cycles" lock_after seconds later; xss-lock runs the locker on
+		# the cycle when a notifier is given, matching light-locker's delay.
+		timeout=$(LC_ALL=C xset q 2>/dev/null | awk '/timeout:/ {for (i = 1; i <= NF; i++) if ($i == "timeout:") {print $(i + 1); exit}}')
+		case $timeout in '' | *[!0-9]*) timeout=0 ;; esac
+		[ "$timeout" -eq 0 ] || xset s "$timeout" "$lock_after" 2>/dev/null || true
+		set -- "$@" --notifier=true
+	elif [ "$lock_on_suspend" != true ]; then
+		# Neither idle nor suspend locking is enabled; stay resident for
+		# settings changes only.
+		return 0
+	fi
+	xss-lock "$@" -- i3lock --nofork --ignore-empty-password \
+		--show-failed-attempts --color="$locker_color" &
+	xss_pid=$!
+}
+
+# Restart xss-lock whenever the Control Center changes the locking settings.
+# Everything runs in the pipeline's reader so one process owns xss_pid.
+gsettings monitor apps.light-locker 2>/dev/null | {
+	trap 'stop_xss; exit 0' INT TERM HUP
+	start_xss
+	while read -r _line; do
+		stop_xss
+		start_xss
+	done
+	stop_xss
+}

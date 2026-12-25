@@ -1,6 +1,10 @@
 #!/bin/sh
 set -eu
 
+# These cases exercise the LightDM (light-locker) locking backend.
+XDG_SEAT_PATH=/org/freedesktop/DisplayManager/Seat0
+export XDG_SEAT_PATH
+
 repo=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 work=$(mktemp -d)
 

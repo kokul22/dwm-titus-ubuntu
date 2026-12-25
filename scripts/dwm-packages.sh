@@ -69,7 +69,7 @@ dwm_packages() {
 		printf '%s\n' \
 			thunar picom python3 feh dex mate-polkit xsettingsd bubblewrap libseccomp2 \
 			alsa-utils brightnessctl dbus-bin inotify-tools jq pulseaudio-utils pipewire pavucontrol \
-			pipewire-pulse wireplumber libnotify-bin light-locker xserver-xorg-input-libinput \
+			pipewire-pulse wireplumber libnotify-bin light-locker i3lock xss-lock wmctrl xserver-xorg-input-libinput \
 			bluez blueman playerctl upower power-profiles-daemon flatpak xdg-desktop-portal-gtk \
 			network-manager-gnome
 		;;
@@ -94,7 +94,7 @@ dwm_packages() {
 	ubuntu:desktop-optional)
 		printf '%s\n' \
 			gvfs gvfs-backends tumbler thunar-archive-plugin file-roller \
-			xdg-user-dirs rsync
+			xdg-user-dirs rsync smartmontools autorandr
 		dwm_packages "$family" wifi
 		;;
 	ubuntu:gaming)

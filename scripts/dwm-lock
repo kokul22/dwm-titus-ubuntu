@@ -65,7 +65,37 @@ try_lock() {
 	"$@" >/dev/null 2>&1
 }
 
-if command -v light-locker-command >/dev/null 2>&1; then
+# light-locker only works under LightDM, which exports a DisplayManager seat
+# path. Under GDM (Ubuntu's default) or SDDM it blanks the screen without any
+# way to unlock, so those sessions use i3lock instead.
+lightdm_session() {
+	case ${DWM_LOCK_BACKEND:-} in
+	light-locker) return 0 ;;
+	i3lock) return 1 ;;
+	esac
+	case ${XDG_SEAT_PATH:-} in
+	/org/freedesktop/DisplayManager/*) return 0 ;;
+	esac
+	return 1
+}
+
+i3lock_running() {
+	command -v pgrep >/dev/null 2>&1 &&
+		pgrep -u "$(id -u)" -x i3lock >/dev/null 2>&1
+}
+
+if ! lightdm_session && command -v i3lock >/dev/null 2>&1; then
+	# A lock already held by i3lock (for example from dwm-xss-locker) is a
+	# successful lock request; a second instance could not grab the input.
+	if i3lock_running; then
+		exit 0
+	fi
+	if try_lock i3lock --ignore-empty-password --show-failed-attempts --color="${DWM_LOCK_COLOR:-2e3440}"; then
+		exit 0
+	fi
+fi
+
+if lightdm_session && command -v light-locker-command >/dev/null 2>&1; then
 	start_light_locker
 	if try_lock light-locker-command --lock; then
 		stop_started_light_locker_after_unlock
@@ -119,5 +149,5 @@ done
 
 printf '%s\n' \
 	'dwm-lock: no usable screen locker found.' \
-	'Install light-locker or another supported locker.' >&2
+	'Install i3lock (or light-locker when using LightDM).' >&2
 exit 1

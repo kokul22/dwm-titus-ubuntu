@@ -48,3 +48,19 @@ user-facing labels say Ubuntu.
   release upgrade: `scripts/install-quickshell-ubuntu --force`.
 - GNOME 50 has no GNOME-on-X11 session, but GDM still launches other X11
   sessions such as dwm.
+
+## Ubuntu compatibility audit (second pass)
+
+- Screen locking: light-locker only unlocks under LightDM. Under GDM or SDDM,
+  `dwm-lock` uses i3lock and the Control Center runs `dwm-xss-locker`
+  (xss-lock + i3lock) for idle and suspend locking. It reads the same
+  `apps.light-locker` settings, so the Settings UI is unchanged. Force a backend
+  with `DWM_LOCK_BACKEND=light-locker|i3lock`.
+- Panel workspace clicks need `wmctrl`, which is now in the desktop profile.
+- System Information > Security reports AppArmor when SELinux is absent and
+  ufw when firewalld is not installed (`DWM_FIREWALL_UNIT` overrides).
+- `nvidia-suspend-test.sh` understands Ubuntu's dracut/initramfs-tools images,
+  `/usr/lib/modprobe.d`, driver-default PreserveVideoMemoryAllocations,
+  `suspend_depth` on newer drivers, and the static nvidia-persistenced unit.
+- `smartmontools` (Drive SMART health check) and `autorandr` (display
+  profiles) are in the optional desktop profile.

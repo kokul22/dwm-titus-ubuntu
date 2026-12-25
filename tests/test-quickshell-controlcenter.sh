@@ -1,6 +1,10 @@
 #!/bin/sh
 set -eu
 
+# These cases exercise the LightDM (light-locker) locking backend.
+XDG_SEAT_PATH=/org/freedesktop/DisplayManager/Seat0
+export XDG_SEAT_PATH
+
 DISPLAY=${DISPLAY:-:fixture}
 export DISPLAY
 
@@ -416,7 +420,7 @@ if DWM_TEST_QUICKSHELL_VERSION=0.2.1 run_helper action restart-quickshell \
 	printf 'Restart accepted an unsupported Quickshell version.\n' >&2
 	exit 1
 fi
-grep -Fq 'compatible Quickshell 0.3.0 or Fedora 44/45 snapshot is required' \
+grep -Fq 'compatible Quickshell 0.3.0 or newer is required' \
 	"$work/quickshell-outdated.err"
 grep -Fq 'pkill -x quickshell' "$work/actions.log"
 grep -Fq 'quickshell --no-duplicate' "$work/actions.log"

@@ -27,7 +27,7 @@ function validValue(identifier, status, value) {
     if (["logical-cpus", "memory-total-bytes", "memory-available-bytes", "swap-total-bytes",
             "swap-free-bytes", "uptime-seconds"].indexOf(identifier) >= 0)
         return uint64(value) && (identifier !== "logical-cpus" || value !== "0");
-    if (identifier === "selinux") return ["enforcing", "permissive", "disabled"].indexOf(value) >= 0;
+    if (identifier === "selinux") return ["enforcing", "permissive", "disabled", "enabled"].indexOf(value) >= 0;
     if (identifier === "root-encryption") return value === "encrypted" || value === "unencrypted";
     if (securityIds().indexOf(identifier) >= 0) return value === "enabled" || value === "disabled";
     return typeof value === "string" && value.trim().length > 0;
