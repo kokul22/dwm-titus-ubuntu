@@ -1062,6 +1062,17 @@ install_generated_config() {
 	local generated=$1
 	local directory timestamp backup
 
+	# On hybrid NVIDIA laptops any OutputClass that matches the integrated GPU
+	# changes Xorg's driver probe order: the NVIDIA GPU screen is then claimed
+	# by modesetting ("Failed to create pixmap") or by nothing ("No drivers
+	# available"), and the dwm session cannot start. Keep the live layout only.
+	if system_has_nvidia_drm &&
+		grep -E '^[[:space:]]*MatchDriver[[:space:]]+"' "$generated" | grep -vqE '"nvidia(-drm)?"'; then
+		warn "skipping persistent Xorg layout: on hybrid NVIDIA systems it prevents Xorg from starting"
+		warn "the live layout stays active for this session; Xorg picks the native mode at login"
+		return 0
+	fi
+
 	if [[ -e $main_config && $config_path != "$main_config" ]]; then
 		warn "existing $main_config may conflict with the managed display fragment"
 		confirm_action "Continue without replacing $main_config?" || return 1

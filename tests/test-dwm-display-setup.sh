@@ -281,8 +281,10 @@ DP-1 --off
 DP-2 --off
 EOF
 
+mkdir -p "$work/drm-igpu-only"
 env_common=(
 	DISPLAY=:77
+	DWM_DRM_SYSFS_ROOT="$work/drm-igpu-only"
 	DWM_DISPLAY_NO_SUDO=1
 	DWM_KERNEL_DRIVER=amdgpu
 	DWM_XORG_DRIVER=amdgpu
@@ -367,6 +369,17 @@ if grep -Fq 'Driver "modesetting"' "$work/generated-hybrid-igpu.conf"; then
 	exit 1
 fi
 grep -Fq 'MatchDriver "xe"' "$work/generated-hybrid-igpu.conf"
+# ...and must not install a persistent iGPU layout at all: any OutputClass
+# matching the iGPU stops Xorg from starting on those laptops.
+env "${env_common[@]}" TEST_PROPERTIES="$work/properties-unsupported" \
+	DWM_KERNEL_DRIVER=xe DWM_XORG_DRIVER=modesetting DWM_DRM_SYSFS_ROOT="$work/drm-hybrid" \
+	"$BASH_BIN" "$HELPER" install "$work/profile-60.conf" \
+	--config "$work/hybrid/90-dwm-titus-display.conf" --no-preview --yes >"$work/hybrid-install.out" 2>&1
+grep -Fq 'skipping persistent Xorg layout' "$work/hybrid-install.out"
+if [ -e "$work/hybrid/90-dwm-titus-display.conf" ]; then
+	printf '%s\n' 'persistent layout was installed on a hybrid NVIDIA system' >&2
+	exit 1
+fi
 if grep -Fq 'Option "TearFree" "true"' "$work/generated-no-tearfree.conf"; then
 	printf '%s\n' 'TearFree was enabled for an unsupported driver' >&2
 	exit 1
