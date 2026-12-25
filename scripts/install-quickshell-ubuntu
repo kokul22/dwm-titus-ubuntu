@@ -84,6 +84,7 @@ fi
 printf 'Building Quickshell with %s parallel jobs...\n' "$jobs"
 cmake --build "$work_dir/build" --parallel "$jobs"
 
+[[ -e $PREFIX ]] || mkdir -p "$PREFIX" 2>/dev/null || true
 if [[ -w $PREFIX ]]; then
 	cmake --install "$work_dir/build"
 else
@@ -91,4 +92,4 @@ else
 fi
 hash -r
 printf 'Installed: %s\n' "$("$PREFIX/bin/quickshell" --version | head -n1)"
-"$script_dir/dwm-quickshell-version-check"
+PATH="$PREFIX/bin:$PATH" "$script_dir/dwm-quickshell-version-check"
