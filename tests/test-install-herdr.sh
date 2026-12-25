@@ -26,7 +26,7 @@ if [ "${1:-}" = "integration" ] && [ "${2:-}" = "install" ]; then
 	printf '%s\n' "$3" >>"$HERDR_TEST_INTEGRATION_LOG"
 	exit 0
 fi
-printf 'herdr 0.7.5\n'
+printf 'herdr 0.9.5\n'
 SCRIPT
 chmod +x "$work/herdr-binary"
 
@@ -73,9 +73,9 @@ env \
 	PATH="$work/agent-bin:$work/bin:/usr/bin:/bin" \
 	"$HELPER" >"$work/install.out"
 
-grep -Fq "Installed verified Herdr 0.7.5" "$work/install.out"
+grep -Fq "Installed verified Herdr 0.9.5" "$work/install.out"
 test -x "$work/home/.local/bin/herdr"
-test "$("$work/home/.local/bin/herdr" --version)" = "herdr 0.7.5"
+test "$("$work/home/.local/bin/herdr" --version)" = "herdr 0.9.5"
 test "$(stat -c '%a' "$work/home/.local/bin")" = "700"
 printf 'codex\nclaude\n' >"$work/expected-integrations"
 cmp "$work/expected-integrations" "$work/integrations.log"
@@ -90,7 +90,7 @@ env \
 	PATH="$work/home/.local/bin:$work/agent-bin:$work/bin:/usr/bin:/bin" \
 	"$HELPER" --dry-run >"$work/dry-run.out"
 
-grep -Fq "Herdr version: 0.7.5" "$work/dry-run.out"
+grep -Fq "Herdr version: 0.9.5" "$work/dry-run.out"
 if [ -s "$work/integrations.log" ]; then
 	echo "install-herdr modified integrations during a dry run" >&2
 	exit 1
@@ -143,7 +143,7 @@ if env \
 	exit 1
 fi
 
-grep -Fq "selected Herdr executable is not the verified 0.7.5 release" \
+grep -Fq "selected Herdr executable is not the verified 0.9.5 release" \
 	"$work/unverified.err"
 
 if env \
@@ -195,7 +195,7 @@ grep -Fq "Herdr is already installed and verified: $work/custom/herdr" \
 
 cat >"$work/herdr-binary-new" <<'SCRIPT'
 #!/bin/sh
-printf 'herdr 0.7.5 replacement\n'
+printf 'herdr 0.9.5 replacement\n'
 SCRIPT
 chmod +x "$work/herdr-binary-new"
 replacement_sha256="$(sha256sum "$work/herdr-binary-new" | awk '{print $1}')"
@@ -222,7 +222,7 @@ if env \
 fi
 
 grep -Fq "failed to atomically install" "$work/atomic.err"
-test "$("$work/home/.local/bin/herdr" --version)" = "herdr 0.7.5"
+test "$("$work/home/.local/bin/herdr" --version)" = "herdr 0.9.5"
 if find "$work/home/.local/bin" -maxdepth 1 -name '.herdr.*' -print -quit |
 	grep -q .; then
 	echo "install-herdr left a failed replacement temporary file" >&2
@@ -244,7 +244,7 @@ if env \
 fi
 
 grep -Fq "binary checksum verification failed" "$work/tampered.err"
-test "$("$work/home/.local/bin/herdr" --version)" = "herdr 0.7.5"
+test "$("$work/home/.local/bin/herdr" --version)" = "herdr 0.9.5"
 test "$(stat -c '%a' "$work/home/.local/bin")" = "700"
 
 mkdir -p "$work/plan-bin"

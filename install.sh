@@ -485,8 +485,42 @@ configure_quickshell_picom_opacity() {
 	local configured_rule="^[[:space:]]*\"[0-9]+([.][0-9]+)?:window_type = 'tooltip' && name != 'quickshell'\"[[:space:]]*,?[[:space:]]*$"
 	local tmp
 
+	# Arch ships the upstream sample as /etc/xdg/picom.conf; Debian/Ubuntu only
+	# install it under the docs, so Picom would run with no shadows or fading.
+	if [[ ! -f $config ]]; then
+		local sample
+		for sample in /usr/share/doc/picom/examples/picom.sample.conf \
+			/usr/share/doc/picom/examples/picom.sample.conf.gz; do
+			[[ -f $sample ]] || continue
+			tmp="$(mktemp)"
+			if zcat -f "$sample" >"$tmp" 2>/dev/null && [[ -s $tmp ]]; then
+				sudo install -D -o root -g root -m 0644 "$tmp" "$config" &&
+					ok "Installed the Picom sample configuration as $config."
+			fi
+			rm -f "$tmp"
+			break
+		done
+	fi
 	if [[ ! -f $config ]]; then
 		warn "Picom system config not found; skipping Quickshell opacity override."
+		return
+	fi
+	# Picom 12 samples use a rules: block instead of opacity-rule.
+	local tooltip_match="^([[:space:]]*match = \"window_type = 'tooltip')(\";[[:space:]]*)$"
+	if sudo grep -Eq "^[[:space:]]*match = \"window_type = 'tooltip' && name != 'quickshell'\";" "$config"; then
+		ok "Quickshell Picom opacity is already configured."
+		return
+	fi
+	if sudo grep -Eq "$tooltip_match" "$config"; then
+		tmp="$(mktemp)"
+		if sudo sed -E "s/${tooltip_match}/\\1 \&\& name != 'quickshell'\\2/" "$config" >"$tmp" && [[ -s $tmp ]]; then
+			[[ -f $backup ]] || sudo install -o root -g root -m 0644 "$config" "$backup"
+			sudo install -o root -g root -m 0644 "$tmp" "$config"
+			ok "Configured fully opaque Quickshell windows in Picom."
+		else
+			warn "Could not prepare the Quickshell Picom opacity override."
+		fi
+		rm -f "$tmp"
 		return
 	fi
 	if sudo grep -Eq "$configured_rule" "$config"; then

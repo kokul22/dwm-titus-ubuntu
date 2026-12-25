@@ -318,6 +318,27 @@ class Document:
             raise Error(f"Invalid Picom value: {value}")
 
 
+def private_group_only(meta):
+    """Group-write is harmless under a user private group (Ubuntu umask 002).
+
+    Accept it only when this user owns the path, it is not world-writable,
+    and the owning group is this user's own group with no other members.
+    """
+    if meta.st_mode & 0o002 or meta.st_uid != os.getuid():
+        return False
+    if meta.st_gid != os.getgid():
+        return False
+    try:
+        import grp
+        import pwd
+
+        group = grp.getgrgid(meta.st_gid)
+        user = pwd.getpwuid(os.getuid()).pw_name
+    except (ImportError, KeyError):
+        return False
+    return group.gr_name == user and set(group.gr_mem) <= {user}
+
+
 def safe_target(path):
     """Resolve owned dotfile symlinks; reject writable-by-others paths."""
     current = path
@@ -330,7 +351,7 @@ def safe_target(path):
                 if meta.st_uid != os.getuid():
                     raise Error(f"Untrusted symlink: {parent}")
                 continue
-            if meta.st_mode & 0o022:
+            if meta.st_mode & 0o022 and not private_group_only(meta):
                 # /tmp is a permitted ancestor, never the publication parent.
                 if (
                     parent != path.parent

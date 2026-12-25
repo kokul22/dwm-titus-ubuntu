@@ -3,6 +3,11 @@
 # Phase 1: Blocking setup (must complete before windows appear)
 # Phase 2: Background services (compositor, notifications, shell, tray apps)
 
+# Ubuntu's login defaults to umask 002 (user private groups). The session
+# helpers refuse group-writable state and config files, so every file created
+# by the shell, compositor and settings helpers must start out 0644/0755.
+umask 022
+
 start_once() {
 	process_name=$1
 	shift
@@ -505,6 +510,15 @@ if [ -f "$QUICKSHELL_CONFIG" ]; then
 fi
 
 xdg_autostart_started=0
+
+# NVIDIA's packaged autostart entry runs nvidia-settings --load-config-only,
+# which exits 1 when ~/.nvidia-settings-rc does not exist yet, leaving a failed
+# user unit in every session. An empty file is a valid "no saved settings"
+# configuration and is what nvidia-settings itself writes into later.
+if command -v nvidia-settings >/dev/null 2>&1 && [ -n "${HOME:-}" ] &&
+	[ ! -e "$HOME/.nvidia-settings-rc" ] && [ ! -L "$HOME/.nvidia-settings-rc" ]; then
+	: >"$HOME/.nvidia-settings-rc" 2>/dev/null || true
+fi
 
 # Activate user graphical-session.target through the wm shim so portal services
 # and XDG autostart entries start only after the display environment is ready.

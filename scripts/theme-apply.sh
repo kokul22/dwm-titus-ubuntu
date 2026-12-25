@@ -1065,6 +1065,21 @@ if [[ $RUNTIME_ONLY == 0 && $LIVE_ONLY == 0 ]]; then
 	elif [[ $ICON_CHOICE == follow-system && $PERSONALIZATION_CAPABILITY == icon ]]; then
 		xsettingsd_config_write "$XSETTINGSD_CONFIG" Net/IconThemeName
 	fi
+	# Publish the desktop font too, so running GTK and Chromium-based apps
+	# (Brave, Chrome, Electron) pick it up from XSETTINGS like the icon theme.
+	if [[ -n $FONT_CHOICE && $FONT_CHOICE != follow-system ]]; then
+		XSETTINGS_FONT_NAME="$FONT_CHOICE $(desktop_font_size)"
+		if [[ $XSETTINGS_FONT_NAME == *$'\r'* || $XSETTINGS_FONT_NAME == *$'\n'* ]]; then
+			echo "theme-apply: invalid font name" >&2
+			exit 1
+		fi
+		XSETTINGS_FONT_NAME=${XSETTINGS_FONT_NAME//\\/\\\\}
+		XSETTINGS_FONT_NAME=${XSETTINGS_FONT_NAME//\"/\\\"}
+		xsettingsd_config_write "$XSETTINGSD_CONFIG" Gtk/FontName \
+			"Gtk/FontName \"$XSETTINGS_FONT_NAME\""
+	elif [[ $FONT_CHOICE == follow-system && $PERSONALIZATION_CAPABILITY == font ]]; then
+		xsettingsd_config_write "$XSETTINGSD_CONFIG" Gtk/FontName
+	fi
 	if [[ -z $TEXT_SCALE_CHOICE || $TEXT_SCALE_CHOICE == follow-system ]]; then
 		xsettingsd_config_write "$XSETTINGSD_CONFIG" Xft/DPI
 	else

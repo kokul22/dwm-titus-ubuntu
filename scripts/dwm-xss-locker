@@ -53,7 +53,12 @@ start_xss() {
 		# settings changes only.
 		return 0
 	fi
-	xss-lock "$@" -- i3lock --nofork --ignore-empty-password \
+	if command -v dwm-i3lock >/dev/null 2>&1; then
+		set -- "$@" -- dwm-i3lock
+	else
+		set -- "$@" -- i3lock --nofork
+	fi
+	xss-lock "$@" --ignore-empty-password \
 		--show-failed-attempts --color="$locker_color" &
 	xss_pid=$!
 }

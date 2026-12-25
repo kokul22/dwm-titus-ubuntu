@@ -1,0 +1,37 @@
+#!/bin/sh
+# dwm-i3lock - run i3lock in the foreground and keep it above the panel.
+#
+# i3lock's override-redirect window is created on top, but the Quickshell
+# panel is an always-on-top dock that Qt restacks whenever it repaints. Left
+# alone the panel ends up drawn over the lock screen: visible, but every click
+# swallowed by i3lock's input grab. This wrapper re-raises the lock window
+# until i3lock exits, so nothing from the session shows while locked.
+#
+# Blocks until the session is unlocked (the same contract as i3lock --nofork),
+# which is what xss-lock expects. Extra arguments are passed to i3lock.
+set -eu
+
+command -v i3lock >/dev/null 2>&1 || {
+	printf 'dwm-i3lock: i3lock is required\n' >&2
+	exit 1
+}
+
+i3lock --nofork "$@" &
+lock_pid=$!
+
+if command -v xdotool >/dev/null 2>&1; then
+	(
+		while kill -0 "$lock_pid" 2>/dev/null; do
+			xdotool search --classname '^i3lock$' windowraise %@ >/dev/null 2>&1 || true
+			sleep "${DWM_I3LOCK_RAISE_INTERVAL:-0.25}"
+		done
+	) &
+	raise_pid=$!
+else
+	raise_pid=
+fi
+
+status=0
+wait "$lock_pid" || status=$?
+[ -z "$raise_pid" ] || kill "$raise_pid" 2>/dev/null || true
+exit "$status"

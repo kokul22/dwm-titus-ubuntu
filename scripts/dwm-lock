@@ -90,7 +90,22 @@ if ! lightdm_session && command -v i3lock >/dev/null 2>&1; then
 	if i3lock_running; then
 		exit 0
 	fi
-	if try_lock i3lock --ignore-empty-password --show-failed-attempts --color="${DWM_LOCK_COLOR:-2e3440}"; then
+	set -- --ignore-empty-password --show-failed-attempts --color="${DWM_LOCK_COLOR:-2e3440}"
+	# dwm-i3lock keeps the lock window above the always-on-top Quickshell
+	# panel. It blocks until unlock, so detach it and confirm it took the grab.
+	i3lock_wrapper=$(command -v dwm-i3lock 2>/dev/null || true)
+	if [ -z "$i3lock_wrapper" ] && [ -x "${0%/*}/dwm-i3lock" ]; then
+		i3lock_wrapper=${0%/*}/dwm-i3lock
+	fi
+	if [ -n "$i3lock_wrapper" ] && command -v sleep >/dev/null 2>&1; then
+		"$i3lock_wrapper" "$@" >/dev/null 2>&1 &
+		wrapper_pid=$!
+		sleep "${DWM_LOCK_START_DELAY:-0.3}"
+		if kill -0 "$wrapper_pid" 2>/dev/null; then
+			exit 0
+		fi
+		wait "$wrapper_pid" 2>/dev/null && exit 0
+	elif try_lock i3lock "$@"; then
 		exit 0
 	fi
 fi
