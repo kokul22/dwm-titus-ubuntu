@@ -26,7 +26,7 @@ dwm_packages() {
 	ubuntu:build)
 		printf '%s\n' \
 			build-essential pkg-config libx11-dev libx11-xcb-dev libxft-dev \
-			libxinerama-dev libxrender-dev libimlib2-dev libxcb1-dev libxcb-res0-dev \
+			libxinerama-dev libxrender-dev libimlib2-dev libxcb1-dev libxcb-res0-dev libxcb-xfixes0-dev \
 			libxcb-util-dev libfreetype-dev libfontconfig-dev
 		;;
 	ubuntu:quickshell-build)
