@@ -70,7 +70,19 @@ cmake -S "$work_dir/src" -B "$work_dir/build" -G Ninja \
 	-DDISTRIBUTOR="dwm-titus Ubuntu port (source build)" \
 	-DCRASH_HANDLER=OFF \
 	-DINSTALL_QML_PREFIX=lib/qt6/qml
-cmake --build "$work_dir/build" --parallel "$(nproc)"
+# Quickshell's C++/QML build needs roughly 2.5 GB RAM per compile job; using
+# every core can exhaust memory and freeze the desktop. Override with
+# QUICKSHELL_JOBS=N.
+jobs=${QUICKSHELL_JOBS:-}
+if ! [[ $jobs =~ ^[1-9][0-9]*$ ]]; then
+	mem_kb=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo 2>/dev/null || echo 0)
+	jobs=$((mem_kb / 2621440))
+	cpus=$(nproc)
+	((jobs > cpus)) && jobs=$cpus
+	((jobs < 1)) && jobs=1
+fi
+printf 'Building Quickshell with %s parallel jobs...\n' "$jobs"
+cmake --build "$work_dir/build" --parallel "$jobs"
 
 if [[ -w $PREFIX ]]; then
 	cmake --install "$work_dir/build"

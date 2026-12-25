@@ -35,7 +35,7 @@ dwm_packages() {
 			cmake ninja-build pkg-config build-essential git \
 			qt6-base-dev qt6-base-private-dev qt6-declarative-dev qt6-declarative-private-dev \
 			qt6-shadertools-dev qt6-svg-dev qt6-wayland-dev spirv-tools libcli11-dev \
-			libjemalloc-dev libdrm-dev libgbm-dev libvulkan-dev libwayland-dev wayland-protocols \
+			libjemalloc-dev libdrm-dev libgbm-dev libegl-dev libvulkan-dev libwayland-dev wayland-protocols \
 			libxcb1-dev libpipewire-0.3-dev libpam0g-dev libpolkit-agent-1-dev \
 			libpolkit-gobject-1-dev libglib2.0-dev
 		;;
