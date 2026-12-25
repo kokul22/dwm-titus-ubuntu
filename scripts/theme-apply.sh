@@ -1360,6 +1360,24 @@ if [[ $RUNTIME_ONLY == 0 && $LIVE_ONLY == 0 &&
 			gtk_ini_set "$QT_CT_CONF" custom_palette false Appearance
 		fi
 	fi
+	# Qt only resolves themed icons (tray items, Quickshell IconImage) through
+	# the platform theme. Without icon_theme, qt5ct/qt6ct fall back to bare
+	# hicolor, so StatusNotifier icons such as Ubuntu's update-notifier and
+	# livepatch render as missing-icon checkerboards. Mirror the chosen icon
+	# theme, or seed a sane installed default when the user follows the system.
+	if [[ -n $ICON_CHOICE && $ICON_CHOICE != follow-system ]]; then
+		gtk_ini_set "$QT_CT_CONF" icon_theme "$ICON_CHOICE" Appearance
+	elif [[ ! -f $QT_CT_CONF ]] || ! grep -q '^icon_theme=..*' "$QT_CT_CONF"; then
+		for QT_CT_ICON in Papirus-Dark Papirus Yaru Adwaita; do
+			for QT_CT_ICON_ROOT in "${XDG_DATA_HOME:-$HOME/.local/share}/icons" \
+				"$HOME/.icons" /usr/local/share/icons /usr/share/icons; do
+				if [[ -f $QT_CT_ICON_ROOT/$QT_CT_ICON/index.theme ]]; then
+					gtk_ini_set "$QT_CT_CONF" icon_theme "$QT_CT_ICON" Appearance
+					break 2
+				fi
+			done
+		done
+	fi
 fi
 
 # Refresh cached named cursors in existing clients as well as the root window.

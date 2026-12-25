@@ -157,7 +157,7 @@ pick_random_wallpaper() {
 		((count += 1))
 		((count < max_scan_candidates)) || break
 	done < <(
-		find "$wallpaper_dir" -maxdepth 4 -type f \
+		find -L "$wallpaper_dir" -maxdepth 4 -type f \
 			\( -iname '*.avif' -o -iname '*.bmp' -o -iname '*.gif' \
 			-o -iname '*.jpeg' -o -iname '*.jpg' -o -iname '*.png' \
 			-o -iname '*.svg' -o -iname '*.webp' \) \

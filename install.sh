@@ -750,6 +750,19 @@ if install_optional_profile && command -v xdg-user-dirs-update &>/dev/null; then
 	xdg-user-dirs-update
 fi
 
+# Reuse a wallpaper collection the user already cloned under a different name
+# (for example ~/Pictures/nord-background) instead of leaving the managed
+# ~/Pictures/backgrounds path empty. Every wallpaper helper reads that path.
+if [ ! -e "$BG_DIR" ]; then
+	for bg_candidate in "$HOME/Pictures/nord-backgrounds" "$HOME/Pictures/nord-background"; do
+		if [ -d "$bg_candidate" ] && [ ! -L "$bg_candidate" ]; then
+			ln -s "$(basename "$bg_candidate")" "$BG_DIR" &&
+				ok "Linked existing wallpapers: $BG_DIR -> $bg_candidate"
+			break
+		fi
+	done
+fi
+
 if install_optional_profile; then
 	mkdir -p "$HOME/Pictures"
 	if [ ! -d "$BG_DIR" ]; then
