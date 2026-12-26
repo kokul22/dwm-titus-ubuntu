@@ -18,6 +18,11 @@ dwm_packages() {
 	local family=$1
 	local profile=$2
 
+	# Debian 13+ ships every package in this map under the same name (Steam is
+	# in contrib, Gamescope in trixie-backports); optional profiles skip names
+	# that are unavailable, so Debian reuses the Ubuntu lists.
+	[[ $family == debian ]] && family=ubuntu
+
 	case "$family:$profile" in
 	ubuntu:provider-policy)
 		# package, virtual capability, alternative executable commands
@@ -34,7 +39,7 @@ dwm_packages() {
 		printf '%s\n' \
 			cmake ninja-build pkg-config build-essential git \
 			qt6-base-dev qt6-base-private-dev qt6-declarative-dev qt6-declarative-private-dev \
-			qt6-shadertools-dev qt6-svg-dev qt6-wayland-dev spirv-tools libcli11-dev \
+			qt6-shadertools-dev qt6-svg-dev qt6-wayland-dev qt6-wayland-private-dev spirv-tools libcli11-dev \
 			libjemalloc-dev libdrm-dev libgbm-dev libegl-dev libvulkan-dev libwayland-dev wayland-protocols \
 			libxcb1-dev libpipewire-0.3-dev libpam0g-dev libpolkit-agent-1-dev \
 			libpolkit-gobject-1-dev libglib2.0-dev

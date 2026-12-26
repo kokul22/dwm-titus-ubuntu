@@ -42,7 +42,8 @@ def trusted(path):
 
 def is_ubuntu():
     release = platform.freedesktop_os_release()
-    return release.get("ID") == "ubuntu" or "ubuntu" in release.get("ID_LIKE", "").split()
+    family = {release.get("ID", ""), *release.get("ID_LIKE", "").split()}
+    return bool(family & {"ubuntu", "debian"})
 
 
 def sources():
@@ -85,7 +86,7 @@ def probe():
 
 def update(state=STATE, run=subprocess.run):
     """Refresh indexes and record completion only after a successful upgrade."""
-    say("Refreshing Ubuntu package indexes...")
+    say("Refreshing apt package indexes...")
     try:
         result = run([APT, *APT_OPTIONS, "update"], timeout=300)
     except subprocess.TimeoutExpired:
@@ -121,7 +122,7 @@ def main():
         raise RuntimeError("Only the installed root-owned helper may be elevated.")
     trusted(installed)
     if not is_ubuntu():
-        raise RuntimeError("The initial update supports Ubuntu only.")
+        raise RuntimeError("The initial update supports Ubuntu and Debian only.")
     trusted(PENDING)
     trusted(STATE)
     with (STATE / "lock").open("w") as lock:

@@ -776,8 +776,8 @@ def check_bounded(force=False):
         try:
             validate_update_paths()
             validate_user_trees()
-            if not re.search(r'^(ID=["\']?ubuntu["\']?|ID_LIKE=.*\bubuntu\b.*)$', Path("/etc/os-release").read_text(), re.M):
-                raise RuntimeError("Desktop updates support Ubuntu only")
+            if not re.search(r'^(ID=["\']?(ubuntu|debian)["\']?|ID_LIKE=.*\b(ubuntu|debian)\b.*)$', Path("/etc/os-release").read_text(), re.M):
+                raise RuntimeError("Desktop updates support Ubuntu and Debian only")
             if SOURCE.startswith("unconfigured:"):
                 raise RuntimeError("No Ubuntu-port update source is configured in /etc/dwm-titus/source; re-run install.sh")
             manifest_path, manifest = installation()

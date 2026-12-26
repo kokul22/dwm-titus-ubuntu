@@ -577,7 +577,7 @@ scan_package_database() {
 		# shellcheck disable=SC1090
 		source "$os_file"
 		id=${ID:-unknown}
-		[[ $id == ubuntu || " ${ID_LIKE:-} " == *" ubuntu "* ]] && family=ubuntu
+		[[ $id == ubuntu || $id == debian || " ${ID_LIKE:-} " == *" ubuntu "* || " ${ID_LIKE:-} " == *" debian "* ]] && family=ubuntu
 	fi
 
 	case $family in

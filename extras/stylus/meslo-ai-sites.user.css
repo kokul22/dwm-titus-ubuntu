@@ -1,0 +1,24 @@
+/* ==UserStyle==
+@name           Meslo font for Claude and ChatGPT
+@namespace      kokul.local
+@version        1.0.0
+@description    Force MesloLGS Nerd Font Mono on claude.ai and chatgpt.com
+@author         Kokul Emarajan
+==/UserStyle== */
+
+@-moz-document domain("claude.ai"), domain("chatgpt.com"), domain("chat.openai.com") {
+  :root {
+    --font-sans: "MesloLGS Nerd Font Mono", monospace !important;
+    --font-serif: "MesloLGS Nerd Font Mono", monospace !important;
+    --font-mono: "MesloLGS Nerd Font Mono", monospace !important;
+  }
+
+  html, body,
+  p, span, div, a, li, td, th, label, blockquote,
+  h1, h2, h3, h4, h5, h6,
+  button, input, textarea, select,
+  code, pre, kbd, samp,
+  [contenteditable] {
+    font-family: "MesloLGS Nerd Font Mono", monospace !important;
+  }
+}

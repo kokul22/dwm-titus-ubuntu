@@ -445,8 +445,8 @@ def main():
     trusted(Path(__file__).absolute())
     if not os.access(__file__, os.X_OK):
         fail("Installed helper is not executable")
-    if not re.search(r'^(ID=["\']?ubuntu["\']?|ID_LIKE=.*\bubuntu\b.*)$', Path("/etc/os-release").read_text(), re.M):
-        fail("Desktop updates support Ubuntu only")
+    if not re.search(r'^(ID=["\']?(ubuntu|debian)["\']?|ID_LIKE=.*\b(ubuntu|debian)\b.*)$', Path("/etc/os-release").read_text(), re.M):
+        fail("Desktop updates support Ubuntu and Debian only")
     if uid == 0:
         fail("A desktop user must request this operation")
     args = sys.argv[1:]

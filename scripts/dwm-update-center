@@ -422,10 +422,10 @@ def require_fedora(path=Path("/etc/os-release")):
                 raise ValueError()
             values[match[1]] = next(value for value in match.groups()[1:] if value is not None)
         family = {values.get("ID", ""), *values.get("ID_LIKE", "").split()}
-        if "ubuntu" not in family:
+        if not family & {"ubuntu", "debian"}:
             raise ValueError()
     except (OSError, UnicodeError, ValueError) as error:
-        raise ValueError("Ubuntu identity is required") from error
+        raise ValueError("Ubuntu or Debian identity is required") from error
 
 
 def bounded_lines(payload):

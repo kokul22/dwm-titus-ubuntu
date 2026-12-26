@@ -62,6 +62,26 @@ if ! git clone --quiet --depth 1 --branch "$QUICKSHELL_REF" "$QUICKSHELL_REPO" "
 	git clone --quiet --depth 1 --branch "$QUICKSHELL_REF" "$QUICKSHELL_MIRROR" "$work_dir/src"
 fi
 
+# Quickshell 0.3.2 needs wayland-protocols with staging/ext-background-effect
+# (1.45+). Debian 13 ships 1.44, so fetch the protocol XML files (data only,
+# nothing is installed system-wide) and point pkg-config at them for this build.
+WAYLAND_PROTOCOLS_REF=${WAYLAND_PROTOCOLS_REF:-1.47}
+wp_dir=$(pkg-config --variable=pkgdatadir wayland-protocols 2>/dev/null || true)
+if [[ ! -f $wp_dir/staging/ext-background-effect/ext-background-effect-v1.xml ]]; then
+	printf 'System wayland-protocols is too old; fetching wayland-protocols %s for the build...\n' "$WAYLAND_PROTOCOLS_REF"
+	git clone --quiet --depth 1 --branch "$WAYLAND_PROTOCOLS_REF" \
+		https://gitlab.freedesktop.org/wayland/wayland-protocols.git "$work_dir/wayland-protocols"
+	mkdir -p "$work_dir/pkgconfig"
+	cat >"$work_dir/pkgconfig/wayland-protocols.pc" <<PC
+pkgdatadir=$work_dir/wayland-protocols
+
+Name: Wayland Protocols
+Description: Wayland protocol files (dwm-titus build copy)
+Version: $WAYLAND_PROTOCOLS_REF
+PC
+	export PKG_CONFIG_PATH="$work_dir/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+fi
+
 # Ubuntu does not ship cpptrace, so the optional crash handler is disabled.
 # dwm-titus supervises Quickshell itself and restarts it after crashes.
 cmake -S "$work_dir/src" -B "$work_dir/build" -G Ninja \

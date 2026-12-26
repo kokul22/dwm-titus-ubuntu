@@ -30,9 +30,10 @@ Options:
                          Install an AI agent for "Diagnose with AI"
                          (codex, opencode, gemini, claude, cursor-agent or
                          hermes, agy). Repeatable.
-  --enable-ubuntu-gaming  Approve enabling the multiverse component and the
-                         i386 architecture for Steam, Gamescope, GameMode
-                         and MangoHud.
+  --enable-gaming        Approve enabling the multiverse component (Ubuntu)
+                         or the contrib component (Debian) and the i386
+                         architecture for Steam, Gamescope, GameMode and
+                         MangoHud. --enable-ubuntu-gaming is an alias.
   --skip-quickshell-build
                          Do not build Quickshell from source (it must
                          already be installed and be version 0.3.0+).
@@ -42,24 +43,24 @@ EOF
 }
 
 case "$DISTRO_FAMILY" in
-ubuntu)
+ubuntu | debian)
 	command -v apt-get &>/dev/null || {
-		err "Ubuntu was detected, but apt-get was not found."
+		err "$DISTRO_NAME was detected, but apt-get was not found."
 		exit 1
 	}
 	;;
 *)
 	err "Unsupported distribution: $DISTRO_NAME"
-	err "This dwm-titus port supports Ubuntu, its official flavours and Ubuntu-based derivatives."
+	err "This dwm-titus port supports Ubuntu (and its flavours and derivatives) and Debian 13 or newer."
 	exit 1
 	;;
 esac
 
-# Quickshell 0.3 needs Qt >= 6.6 (Ubuntu 25.04+). Fail before changing anything.
+# Quickshell 0.3 needs Qt >= 6.6 (Ubuntu 25.04+, Debian 13+). Fail before changing anything.
 UBUNTU_QT_CANDIDATE=$(apt-cache policy qt6-base-dev 2>/dev/null | sed -n 's/^ *Candidate: *//p' | head -n1)
 if [[ -n $UBUNTU_QT_CANDIDATE && $UBUNTU_QT_CANDIDATE != "(none)" ]] &&
 	dpkg --compare-versions "$UBUNTU_QT_CANDIDATE" lt 6.6; then
-	err "This release offers Qt $UBUNTU_QT_CANDIDATE; Quickshell needs Qt 6.6 or newer (Ubuntu 25.04+)."
+	err "This release offers Qt $UBUNTU_QT_CANDIDATE; Quickshell needs Qt 6.6 or newer (Ubuntu 25.04+ or Debian 13+)."
 	exit 1
 fi
 
@@ -209,7 +210,50 @@ install_herdr_profile() {
 }
 
 ubuntu_gaming_profile() {
-	[[ $DISTRO_FAMILY == "ubuntu" && $INSTALL_PROFILE == "full" && $ARCH == "x86_64" ]]
+	[[ ($DISTRO_FAMILY == "ubuntu" || $DISTRO_FAMILY == "debian") &&
+		$INSTALL_PROFILE == "full" && $ARCH == "x86_64" ]]
+}
+
+# The archive component that carries Steam: multiverse on Ubuntu, contrib on Debian.
+gaming_component() {
+	if [[ $DISTRO_FAMILY == "debian" ]]; then
+		printf 'contrib\n'
+	else
+		printf 'multiverse\n'
+	fi
+}
+
+# Add a component to every Debian archive source, in both the deb822
+# (*.sources) and the one-line (sources.list) formats. Existing lines that
+# already list the component are left alone.
+enable_debian_component() {
+	local component=$1 file changed=false
+	local apt_root=""
+	[[ ${DWM_TEST_MODE:-0} == 1 ]] && apt_root=${DWM_APT_ROOT:-}
+
+	for file in "$apt_root"/etc/apt/sources.list.d/*.sources; do
+		[[ -f $file ]] || continue
+		command grep -Eq '^URIs:.*debian' "$file" || continue
+		if command grep -Eq '^Components:' "$file" &&
+			command grep -E '^Components:' "$file" | command grep -vqw "$component"; then
+			sudo cp -a "$file" "$file.dwm-titus.bak"
+			sudo sed -i -E "/^Components:/{/[[:space:]]$component([[:space:]]|\$)/!s/\$/ $component/}" "$file" || return 1
+			changed=true
+		fi
+	done
+	for file in "$apt_root"/etc/apt/sources.list "$apt_root"/etc/apt/sources.list.d/*.list; do
+		[[ -f $file ]] || continue
+		if command grep -Eq '^deb(-src)?[[:space:]].*debian.*[[:space:]]main([[:space:]]|$)' "$file" &&
+			command grep -E '^deb(-src)?[[:space:]].*debian' "$file" | command grep -vqw "$component"; then
+			sudo cp -a "$file" "$file.dwm-titus.bak"
+			sudo sed -i -E "/^deb(-src)?[[:space:]].*debian/{/[[:space:]]$component([[:space:]]|\$)/!s/[[:space:]]main([[:space:]]|\$)/ main $component\1/}" "$file" || return 1
+			changed=true
+		fi
+	done
+	[[ $changed == true ]] || {
+		warn "No Debian archive source was found to extend with $component."
+		return 1
+	}
 }
 
 confirm_ubuntu_gaming() {
@@ -219,12 +263,12 @@ confirm_ubuntu_gaming() {
 		return
 	fi
 	if [[ $NON_INTERACTIVE == true ]]; then
-		warn "Skipping gaming packages because multiverse/i386 changes were not approved."
-		warn "Re-run with --enable-ubuntu-gaming to install Steam, Gamescope, GameMode and MangoHud."
+		warn "Skipping gaming packages because $(gaming_component)/i386 changes were not approved."
+		warn "Re-run with --enable-gaming to install Steam, Gamescope, GameMode and MangoHud."
 		return
 	fi
 
-	printf 'Enable the multiverse component and i386 architecture for Steam and gaming tools? [y/N] '
+	printf 'Enable the %s component and i386 architecture for Steam and gaming tools? [y/N] ' "$(gaming_component)"
 	read -r answer
 	case "$answer" in
 	y | Y | yes | YES)
@@ -247,6 +291,20 @@ configure_ubuntu_gaming_repositories() {
 		DWM_APT_UPDATED=0
 	fi
 
+	if [[ $DISTRO_FAMILY == "debian" ]]; then
+		# Debian has no add-apt-repository; Steam lives in contrib.
+		if ! apt-cache policy 2>/dev/null | command grep -q '/contrib '; then
+			info "Enabling the contrib component (backups are saved as *.dwm-titus.bak)..."
+			enable_debian_component contrib || return 1
+			DWM_APT_UPDATED=0
+		fi
+		dwm_apt_update_once || return 1
+		if ! package_available gamescope; then
+			warn "Gamescope is not in the enabled repositories; on Debian 13 it is in trixie-backports."
+		fi
+		return 0
+	fi
+
 	if ! apt-cache policy 2>/dev/null | command grep -q '/multiverse '; then
 		if ! command -v add-apt-repository >/dev/null 2>&1; then
 			install_packages software-properties-common || return 1
@@ -265,7 +323,7 @@ configure_gamemode_access() {
 		return
 	fi
 	if ! getent group gamemode >/dev/null 2>&1; then
-		# Ubuntu's gamemode uses polkit rather than a group; nothing to do.
+		# Ubuntu's and Debian's gamemode use polkit rather than a group; nothing to do.
 		return
 	fi
 
@@ -290,9 +348,28 @@ install_quickshell() {
 		ok "A compatible Quickshell is already installed: $(quickshell --version 2>/dev/null | head -n1)"
 		return 0
 	fi
-	info "Ubuntu does not package Quickshell; building the pinned release from source..."
+	# Debian packages Quickshell 0.3+ in forky and trixie-backports; use the
+	# archive build when the enabled repositories offer a compatible version.
+	if [[ $DISTRO_FAMILY == "debian" ]] && debian_quickshell_package_usable; then
+		info "Installing Quickshell from the Debian archive..."
+		if install_packages quickshell && hash -r &&
+			env -u DWM_TEST_MODE -u DWM_TEST_QUICKSHELL_VERSION \
+				"$REPO_DIR/scripts/dwm-quickshell-version-check" 2>/dev/null; then
+			ok "Quickshell installed from the Debian archive: $(quickshell --version 2>/dev/null | head -n1)"
+			return 0
+		fi
+		warn "The packaged Quickshell is unusable; falling back to a source build."
+	fi
+	info "$DISTRO_NAME does not package a compatible Quickshell; building the pinned release from source..."
 	dwm_install_package_profile quickshell-build
 	"$REPO_DIR/scripts/install-quickshell-ubuntu"
+}
+
+debian_quickshell_package_usable() {
+	local candidate
+	candidate=$(apt-cache policy quickshell 2>/dev/null | sed -n 's/^ *Candidate: *//p' | head -n1)
+	[[ -n $candidate && $candidate != "(none)" ]] &&
+		dpkg --compare-versions "$candidate" ge 0.3.0
 }
 
 install_adw_gtk3_theme() {
@@ -307,7 +384,7 @@ install_adw_gtk3_theme() {
 	tmp_dir=$(mktemp -d)
 	if ! curl --fail --location --silent --show-error "$url" --output "$tmp_dir/adw-gtk3.tar.xz"; then
 		rm -rf "$tmp_dir"
-		warn "Could not download adw-gtk3 (it is not packaged by Ubuntu); continuing without it."
+		warn "Could not download adw-gtk3 (it is not packaged by Ubuntu or Debian); continuing without it."
 		return 1
 	fi
 	sudo install -d -m 0755 /usr/share/themes
@@ -347,7 +424,9 @@ print_install_summary() {
 	printf '  Time synchronization: enable/start timesyncd unless another provider or a mask is present\n'
 	if install_recommended_profile; then
 		print_summary_profile "Recommended packages" recommended
-		if [[ $BUILD_QUICKSHELL == true ]]; then
+		if [[ $BUILD_QUICKSHELL == true && $DISTRO_FAMILY == debian ]] && debian_quickshell_package_usable; then
+			printf '  Quickshell: Debian archive package (quickshell)\n'
+		elif [[ $BUILD_QUICKSHELL == true ]]; then
 			printf '  Quickshell: built from source (%s) into /usr/local if missing\n' "$(sed -n 's/^QUICKSHELL_REF=//p' "$REPO_DIR/scripts/install-quickshell-ubuntu" | tr -d '"')"
 		fi
 		printf '  Gear Lever: user-scoped Flathub install (%s)\n' 'it.mijorus.gearlever'
@@ -359,9 +438,9 @@ print_install_summary() {
 		if ubuntu_gaming_profile; then
 			print_summary_profile "Gaming packages" gaming
 			if [[ $UBUNTU_GAMING_APPROVED == true ]]; then
-				printf '  multiverse + i386: approved\n'
+				printf '  %s + i386: approved\n' "$(gaming_component)"
 			else
-				printf '  multiverse + i386: require separate confirmation\n'
+				printf '  %s + i386: require separate confirmation\n' "$(gaming_component)"
 			fi
 		fi
 	else
@@ -700,7 +779,7 @@ fi
 if install_optional_profile; then
 	if ubuntu_gaming_profile; then
 		if [[ $UBUNTU_GAMING_APPROVED != true ]]; then
-			warn "Gaming packages were skipped because multiverse/i386 changes were not approved."
+			warn "Gaming packages were skipped because $(gaming_component)/i386 changes were not approved."
 		elif configure_ubuntu_gaming_repositories; then
 			info "Installing gaming packages..."
 			if ! dwm_install_available_package_profile gaming; then
@@ -708,7 +787,7 @@ if install_optional_profile; then
 			fi
 			configure_gamemode_access
 		else
-			warn "multiverse/i386 setup failed; no gaming packages were installed."
+			warn "$(gaming_component)/i386 setup failed; no gaming packages were installed."
 		fi
 	fi
 	info "Installing optional desktop extras..."

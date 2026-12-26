@@ -25,15 +25,20 @@ fi
 # Ubuntu and its official flavours (Kubuntu, Xubuntu, Lubuntu, Ubuntu MATE,
 # Ubuntu Budgie, Ubuntu Studio, Ubuntu Cinnamon, Ubuntu Unity) and derivatives
 # that declare ID_LIKE=ubuntu (Linux Mint, Pop!_OS, Zorin, elementary) all use
-# the Ubuntu archive and apt.
+# the Ubuntu archive and apt. Debian (13 "trixie" or newer) and derivatives
+# that declare ID_LIKE=debian without ubuntu use the same apt package names,
+# so they share the Ubuntu package map with a few Debian-specific steps.
 case " ${ID:-} ${ID_LIKE:-} " in
 *" ubuntu "*)
 	DISTRO_FAMILY="ubuntu"
 	;;
+*" debian "*)
+	DISTRO_FAMILY="debian"
+	;;
 esac
 
 case "$DISTRO_FAMILY" in
-ubuntu)
+ubuntu | debian)
 	if ((EUID == 0)); then
 		DWM_PACKAGE_COMMAND=(env DEBIAN_FRONTEND=noninteractive apt-get install -y)
 	else
@@ -59,12 +64,12 @@ dwm_apt_update_once() {
 
 install_packages() {
 	case "$DISTRO_FAMILY" in
-	ubuntu)
+	ubuntu | debian)
 		dwm_apt_update_once || return 1
 		"${DWM_PACKAGE_COMMAND[@]}" "$@"
 		;;
 	*)
-		printf 'Unsupported distribution: %s (Ubuntu or an Ubuntu flavour is required)\n' "$DISTRO_NAME" >&2
+		printf 'Unsupported distribution: %s (Ubuntu, an Ubuntu flavour or Debian is required)\n' "$DISTRO_NAME" >&2
 		return 1
 		;;
 	esac
@@ -73,7 +78,7 @@ install_packages() {
 package_available() {
 	local candidate
 	case "$DISTRO_FAMILY" in
-	ubuntu)
+	ubuntu | debian)
 		candidate=$(apt-cache policy "$1" 2>/dev/null | awk '/Candidate:/ { print $2; exit }')
 		[[ -n $candidate && $candidate != "(none)" ]]
 		;;

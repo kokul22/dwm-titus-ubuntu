@@ -192,7 +192,7 @@ require_ubuntu_for_package_changes() {
 		die "cannot read $os_release_file before installing source-update dependencies"
 	distro_like=$(awk -F= '$1 == "ID_LIKE" { gsub(/"/, "", $2); print $2; exit }' "$os_release_file" 2>/dev/null)
 	case " $distro_id $distro_like " in
-	*" ubuntu "*) return 0 ;;
+	*" ubuntu "* | *" debian "*) return 0 ;;
 	esac
 	false ||
 		die "unsupported distribution for source-update dependencies: ${distro_id:-unknown}"

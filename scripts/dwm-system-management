@@ -6949,11 +6949,11 @@ def read_platform_identity() -> dict[str, str]:
                 raise ValueError
             identity[key] = fields[0].partition("=")[2]
         family = {identity.get("ID", ""), *identity.get("ID_LIKE", "").split()}
-        if "ubuntu" not in family:
-            raise SnapshotFailure("unsupported", "System changes are supported only on Ubuntu", "unsupported")
+        if not family & {"ubuntu", "debian"}:
+            raise SnapshotFailure("unsupported", "System changes are supported only on Ubuntu and Debian", "unsupported")
         return identity
     except (OSError, UnicodeError, ValueError) as error:
-        raise SnapshotFailure("unsupported", "Ubuntu platform identity is unavailable", "unsupported") from error
+        raise SnapshotFailure("unsupported", "Ubuntu/Debian platform identity is unavailable", "unsupported") from error
 
 
 # Compatibility alias for callers that predate the Ubuntu port.

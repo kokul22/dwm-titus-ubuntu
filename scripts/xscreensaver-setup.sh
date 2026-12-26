@@ -31,15 +31,15 @@ if [[ -r $OS_RELEASE_FILE ]]; then
 	# shellcheck disable=SC1090
 	source "$OS_RELEASE_FILE"
 	DISTRO_ID=${ID:-unknown}
-	case " ${ID:-} ${ID_LIKE:-} " in *" ubuntu "*) DISTRO_ID=ubuntu ;; esac
+	case " ${ID:-} ${ID_LIKE:-} " in *" ubuntu "* | *" debian "*) DISTRO_ID=ubuntu ;; esac
 fi
-[[ $DISTRO_ID == ubuntu ]] || fail "This dwm-titus port supports Ubuntu and Ubuntu flavours only."
+[[ $DISTRO_ID == ubuntu ]] || fail "This dwm-titus port supports Ubuntu, Ubuntu flavours and Debian only."
 
 # ── Detect package manager and install ───────────────────
 header "Installing xscreensaver"
 
 install_pkg() {
-	command -v apt-get >/dev/null 2>&1 || fail "apt-get is required; this port supports Ubuntu only."
+	command -v apt-get >/dev/null 2>&1 || fail "apt-get is required; this port supports Ubuntu and Debian only."
 	info "Installing with apt"
 	sudo apt-get update
 	sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y xscreensaver xscreensaver-data-extra xscreensaver-gl

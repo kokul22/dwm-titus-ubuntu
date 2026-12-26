@@ -26,7 +26,9 @@ Quickshell). It was developed on Ubuntu 26.04 LTS with GNOME 50/GDM 50.
 | Fedora `quickshell` package | Built from source: `scripts/install-quickshell-ubuntu` (v0.3.2, `/usr/local`, crash handler off because Ubuntu lacks cpptrace) |
 | `adw-gtk3` RPM | adw-gtk3 v6.5 release tarball installed into `/usr/share/themes` |
 | RPM Fusion / COPR gaming | `--enable-ubuntu-gaming`: i386 architecture + multiverse; steam-installer, gamescope, gamemode, mangohud |
-| DNFDragora (software sources) | Software & Updates (`software-properties-gtk`) |
+| DNFDragora (software sources) | Quickshell build headers from `qt6-wayland-dev` | Also needs `qt6-wayland-private-dev` (Debian splits out the QtWaylandClient private headers); the package exists on Ubuntu too and is in the shared build profile |
+| `wayland-protocols` new enough for Quickshell 0.3.2 | Debian 13 ships 1.44, which lacks `ext-background-effect`; `install-quickshell-ubuntu` fetches wayland-protocols 1.47 XML into its temporary build directory (nothing installed system-wide; override with `WAYLAND_PROTOCOLS_REF`) |
+| Software & Updates (`software-properties-gtk`) |
 | Update Center native updates: `dnf upgrade` | `apt update` then `apt full-upgrade` in the update terminal; PackageKit previews via python3-apt |
 | PackageKit security floor (Fedora build) | PackageKit ≥ 1.3.5, or 1.3.4 with Ubuntu's `1.3.4-3ubuntu1` TOCTOU fix |
 | Initial image update with DNF mirror measurement | Dormant unless `/var/lib/dwm-titus/initial-update/pending.json` exists; then `apt-get update` + interactive `full-upgrade` |
@@ -64,3 +66,32 @@ user-facing labels say Ubuntu.
   `suspend_depth` on newer drivers, and the static nvidia-persistenced unit.
 - `smartmontools` (Drive SMART health check) and `autorandr` (display
   profiles) are in the optional desktop profile.
+
+## Debian support
+
+Debian 13 "trixie" and newer, and derivatives that report `ID_LIKE=debian`
+(without `ubuntu`), are detected as the `debian` family and share the Ubuntu
+package map: every package name used by the installer exists in Debian 13
+under the same name, which was checked against the trixie, trixie-backports
+and forky archives.
+
+| Ubuntu | Debian |
+| --- | --- |
+| `ID=ubuntu` / `ID_LIKE=ubuntu` | `ID=debian` / `ID_LIKE=debian` (`DISTRO_FAMILY=debian`) |
+| Steam from `multiverse` via `add-apt-repository` | Steam (`steam-installer`) from `contrib`; the installer appends `contrib` to Debian archive sources in both deb822 (`*.sources`) and one-line (`sources.list`) formats, saving `*.dwm-titus.bak` backups |
+| Gamescope in the main archive | Gamescope from `trixie-backports` on Debian 13 (skipped with a warning when not enabled), main archive on forky/sid |
+| Quickshell always built from source | Debian's `quickshell` package when an enabled repository offers 0.3.0+, otherwise the same pinned source build |
+| Software & Updates (`software-properties-gtk`) | Not packaged by Debian; the optional extra is skipped and Synaptic is used instead |
+
+All gates that previously accepted only Ubuntu (installer, time sync, power
+management, xscreensaver setup, AI-agent installer, System Health, Update
+Center, desktop self-updater, initial update helper, system management)
+accept Debian as well.
+
+Verified in a Debian 13.8 (trixie) system: `install.sh --dry-run`, an
+`apt-get install --simulate` of every required, recommended, Quickshell build,
+terminal and LightDM package, the contrib enabling for both apt source
+formats, and a real `install.sh --profile core` and `--profile full
+--enable-gaming` run (exit 0, Quickshell 0.3.2 built from source). Expected
+warnings on plain trixie: gamescope (needs trixie-backports) and
+software-properties-gtk are skipped.

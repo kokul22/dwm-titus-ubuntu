@@ -1,6 +1,6 @@
 <div align="center">
   <img alt="dwm-titus logo" src="./branding/anaconda/usr/share/anaconda/pixmaps/ctt-logo.png" />
-  <p><strong>A fast, focused X11 desktop for Ubuntu, built for keyboard-driven work.</strong></p>
+  <p><strong>A fast, focused X11 desktop for Ubuntu and Debian, built for keyboard-driven work.</strong></p>
   <p>
     <a href="https://dwm.christitus.com">Documentation</a> |
     <a href="https://github.com/ChrisTitusTech/dwm-titus/releases/latest">Latest release</a> |
@@ -27,6 +27,19 @@ on such a release. Quickshell needs Qt 6.6 or newer, so 24.04-based systems
 (Qt 6.4) are not supported. See
 [docs/UBUNTU-PORT.md](docs/UBUNTU-PORT.md) for what changed.
 
+**Debian is supported too.** Debian 13 "trixie" and newer (Qt 6.8), plus
+derivatives whose `/etc/os-release` reports `ID_LIKE=debian`, use the same
+installer and package names. On Debian the installer:
+
+- enables the `contrib` component (instead of Ubuntu's `multiverse`) and the
+  i386 architecture when you approve gaming, keeping a `*.dwm-titus.bak` copy
+  of every apt source file it edits;
+- installs Quickshell from the Debian archive when an enabled repository offers
+  version 0.3.0 or newer (forky/sid, or `trixie-backports`), and otherwise
+  builds the pinned release from source exactly as on Ubuntu;
+- skips packages Debian does not carry (Software & Updates, and Gamescope on
+  plain trixie, which is available from `trixie-backports`).
+
 ## What You Get
 
 | Experience | What it includes |
@@ -35,7 +48,7 @@ on such a release. Quickshell needs Qt 6.6 or newer, so 24.04-based systems
 | **Everyday essentials** | A polished panel with a keyboard layout switcher, application launcher, system tray, Control Center, Settings, notifications, screenshots, audio, brightness, and power controls. |
 | **Easy discovery** | A searchable window overview across tags, an interactive keybind viewer, guided display setup, built-in diagnostics, workstation self-heal, and clear unsupported-feature reporting. |
 | **Personal configuration** | Visual layout, per-tag gap and scale controls, optional floating titlebars, plus live-reloading hotkeys, themes, and window rules, with local configuration preserved across upgrades. |
-| **Simple installation** | One installer for an existing Ubuntu (or Ubuntu flavour) system. |
+| **Simple installation** | One installer for an existing Ubuntu (or Ubuntu flavour) or Debian 13+ system. |
 
 > dwm-titus is an X11 desktop. A Wayland-native session is not currently part
 > of the project scope.
@@ -51,10 +64,11 @@ cd ~/dwm-titus-ubuntu
 ```
 
 The dry run shows the dependency and installation plan before anything changes.
-The installer requires an Ubuntu-family `/etc/os-release` and `apt-get`,
+The installer requires an Ubuntu- or Debian-family `/etc/os-release` and `apt-get`,
 preserves existing personal configuration, installs dependencies with apt,
 builds and installs dwm, and builds Quickshell from source (Ubuntu does not
-package it) with `scripts/install-quickshell-ubuntu`.
+package it) with `scripts/install-quickshell-ubuntu`. On Debian a packaged
+Quickshell 0.3+ is used when available.
 
 | Profile | Includes |
 | --- | --- |
@@ -64,7 +78,7 @@ package it) with `scripts/install-quickshell-ubuntu`.
 
 Useful options:
 
-- `--profile full --enable-ubuntu-gaming` installs Steam, gamescope, GameMode and MangoHud (enables i386 and multiverse).
+- `--profile full --enable-gaming` installs Steam, gamescope, GameMode and MangoHud (enables i386 plus multiverse on Ubuntu or contrib on Debian). `--enable-ubuntu-gaming` still works as an alias.
 - `--skip-quickshell-build` skips the Quickshell source build (use an existing `quickshell` ≥ 0.3.0).
 - Rebuild Quickshell after Qt upgrades with `scripts/install-quickshell-ubuntu --force`.
 

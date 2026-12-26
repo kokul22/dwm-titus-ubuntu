@@ -37,9 +37,9 @@ if $APPLY || $APPLY_TLP; then
 		DISTRO_ID=$(awk -F= '$1 == "ID" { value = substr($0, index($0, "=") + 1); gsub(/^"|"$/, "", value); print value; exit }' "$OS_RELEASE_FILE")
 	fi
 	DISTRO_LIKE=$(awk -F= '$1 == "ID_LIKE" { value = substr($0, index($0, "=") + 1); gsub(/^"|"$/, "", value); print value; exit }' "$OS_RELEASE_FILE" 2>/dev/null)
-	case " $DISTRO_ID $DISTRO_LIKE " in *" ubuntu "*) DISTRO_ID=ubuntu ;; esac
+	case " $DISTRO_ID $DISTRO_LIKE " in *" ubuntu "* | *" debian "*) DISTRO_ID=ubuntu ;; esac
 	if [[ $DISTRO_ID != ubuntu ]]; then
-		echo "ERROR: --apply and --apply-tlp support Ubuntu only." >&2
+		echo "ERROR: --apply and --apply-tlp support Ubuntu and Debian only." >&2
 		exit 1
 	fi
 	if [[ $EUID -ne 0 ]]; then
