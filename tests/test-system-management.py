@@ -851,14 +851,14 @@ class RootEncryptionTests(unittest.TestCase):
         self.assertEqual(self.parse(rows).value, "encrypted")
 
     def test_mapper_parent_kernel_alias_and_lvm_root(self):
-        root = self.node("fedora-root", type="lvm", fstype="btrfs", mountpoints=["/", "/home"], pkname="dm-0")
+        root = self.node("vg-root", type="lvm", fstype="btrfs", mountpoints=["/", "/home"], pkname="dm-0")
         crypt = self.node("luks-volume", type="crypt", pkname="disk", children=[root])
         self.assertEqual(self.parse([self.node(children=[crypt])]).value, "encrypted")
         # kpartx mapper partitions also have a PART-prefixed UUID and alias.
         crypt["type"] = "part"
         self.assertEqual(self.parse([self.node(fstype="crypto_LUKS", children=[crypt])]).value, "encrypted")
         # A second child must observe the same kernel identity for this mapper.
-        crypt["children"].append(self.node("fedora-swap", type="lvm", fstype="swap", pkname="dm-1"))
+        crypt["children"].append(self.node("vg-swap", type="lvm", fstype="swap", pkname="dm-1"))
         self.assert_unknown([self.node(children=[crypt])])
 
     def test_multiple_backing_paths_all_encrypted_or_mixed(self):
@@ -2521,7 +2521,7 @@ class RegionalMutationTests(unittest.TestCase):
         return client
 
     def run_client(self, client, *, interruptible=False):
-        with mock.patch.object(provider, "read_fedora_identity", return_value={"ID": "fedora"}), \
+        with mock.patch.object(provider, "read_platform_identity", return_value={"ID": "debian"}), \
                 mock.patch.object(provider, "read_locale_choices", return_value=("C", "en_US.utf8")), \
                 mock.patch.object(provider.time, "monotonic", side_effect=lambda: self.clock):
             if interruptible:
@@ -2575,7 +2575,7 @@ class RegionalMutationTests(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     self.run_client(client)
 
-    def test_validation_and_fedora_rejection_precede_connection_or_admission(self):
+    def test_validation_and_platform_rejection_precede_connection_or_admission(self):
         client = self.client()
         for action, argument, generation in (("SetTime", "UTC", "a" * 64),
                                             ("timezone-set", "../UTC", "a" * 64),
@@ -2584,7 +2584,7 @@ class RegionalMutationTests(unittest.TestCase):
                                             ("timezone-set", "UTC", "A" * 64)):
             with self.assertRaises(provider.SnapshotFailure):
                 provider.RegionalMutation(action, argument, generation, mock.Mock(), mock.Mock(), self.gio, self.glib)
-        with mock.patch.object(provider, "read_fedora_identity", side_effect=provider.SnapshotFailure("unsupported", "Not Fedora")):
+        with mock.patch.object(provider, "read_platform_identity", side_effect=provider.SnapshotFailure("unsupported", "Not Debian or Ubuntu")):
             with self.assertRaises(provider.SnapshotFailure):
                 client.run()
         self.gio.bus_get.assert_not_called()
@@ -3367,7 +3367,7 @@ class DelegatedToolTests(unittest.TestCase):
 
     def test_fixed_tool_paths_and_password_argv(self):
         expected = {"accounts-open": "/usr/bin/lxqt-admin-user", "printers-open": "/usr/bin/system-config-printer",
-                    "sources-open": "/usr/bin/dnfdragora"}
+                    "sources-open": "/usr/bin/software-properties-gtk"}
         for action, path in expected.items():
             with self.subTest(action=action), mock.patch.object(provider, "trusted_delegated_executable", side_effect=lambda path, _name: path) as trusted, \
                     mock.patch.object(provider, "read_terminal_selection") as selector:
@@ -8391,7 +8391,7 @@ class JournalLifecycleTests(unittest.TestCase):
     started = "2026-09-04T18:00:00Z"
     finished = "2026-09-04T18:01:00Z"
 
-    def test_fedora_transaction_paths_are_root_level_bounded_ids(self):
+    def test_transaction_paths_are_root_level_bounded_ids(self):
         for path in ("/18_adcbcaed", "/45_dafeca"):
             self.assertIsNotNone(provider.JOURNAL_PACKAGEKIT_PATH_PATTERN.fullmatch(path))
         for path in (
@@ -9641,7 +9641,7 @@ class SnapshotValidationTests(unittest.TestCase):
 
 class PackageKitSafetyTests(unittest.TestCase):
     def test_backport_gate_is_required_before_mutation_is_enabled(self):
-        for micro in (4, 6):
+        for micro, revision in ((1, "1+deb13u1"), (4, "3ubuntu1"), (6, "1")):
             with self.subTest(micro=micro):
                 backend = provider.PackageKitBackend.__new__(provider.PackageKitBackend)
                 backend.GLib = types.SimpleNamespace(Variant=lambda signature, values: values)
@@ -9649,12 +9649,12 @@ class PackageKitSafetyTests(unittest.TestCase):
                     {"VersionMajor": 1, "VersionMinor": 3, "VersionMicro": micro},)))
                 backend._require_running_backport_identity = mock.Mock(
                     side_effect=provider.SnapshotFailure("unsupported", "Old running executable", "unsupported"))
-                rpm = types.SimpleNamespace(error=RuntimeError, labelCompare=lambda left, right: 0,
-                    TransactionSet=lambda: types.SimpleNamespace(dbMatch=lambda *args: [
-                        {"epoch": None, "version": f"1.3.{micro}", "release": "3.fc44"}]))
-                with mock.patch.dict(sys.modules, {"rpm": rpm}), mock.patch.object(
-                    provider, "read_fedora_identity", return_value={"ID": "fedora", "VERSION_ID": "44"}):
-                    if micro == 4:
+                apt_pkg = types.SimpleNamespace(init_system=lambda: None, version_compare=lambda left, right: 0)
+                dpkg = subprocess.CompletedProcess([], 0, stdout=f"install ok installed\t1.3.{micro}-{revision}")
+                with mock.patch.dict(sys.modules, {"apt_pkg": apt_pkg}), mock.patch.object(
+                        provider, "read_platform_identity", return_value={"ID": "ubuntu", "VERSION_ID": "26.04"}), \
+                        mock.patch.object(provider.subprocess, "run", return_value=dpkg):
+                    if micro in {1, 4}:
                         with self.assertRaises(provider.SnapshotFailure):
                             backend.require_mutation_safe()
                         backend._require_running_backport_identity.assert_called_once_with()
@@ -9706,38 +9706,45 @@ class PackageKitSafetyTests(unittest.TestCase):
         self.assertEqual((raised.exception.code, raised.exception.status), ("unsupported", "unsupported"))
         self.assertEqual(backend.mock_calls, [])
 
-    def test_security_floor_uses_rpm_order_and_checks_running_daemon(self):
+    def test_security_floor_uses_debian_order_and_checks_running_daemon(self):
         compare = mock.Mock(return_value=0)
-        self.assertTrue(provider.packagekit_security_floor("1.3.5", "1.fc44", "44", (1, 3, 5), compare))
-        compare.assert_called_once_with(("0", "1.3.5", "1.fc44"), ("0", "1.3.5", "0"))
+        self.assertTrue(provider.packagekit_security_floor("1.3.5", "1", "13", (1, 3, 5), compare))
+        compare.assert_called_once_with("1.3.5-1", "1.3.5")
         compare = mock.Mock(side_effect=[-1, 0])
-        self.assertTrue(provider.packagekit_security_floor("1.3.4", "3.fc44", "44", (1, 3, 4), compare))
-        self.assertEqual(compare.call_args.args[1], ("0", "1.3.4", "3.fc44"))
-        for version, release, fedora, daemon in (
-            ("1.3.4", "2.fc44", "44", (1, 3, 4)),
-            ("1.3.4", "3.fc44", "43", (1, 3, 4)),
-            ("1.3.4", "3.fc43", "44", (1, 3, 4)),
-            ("1.3.4", "3.fc44.custom", "44", (1, 3, 4)),
-            ("1.3.6", "1.fc44", "44", (1, 3, 4)),
-            ("1.3.6", "1.fc44", "44", (True, 3, 6)),
-            ("1.3.6", "1.fc44", "44", None),
-            ("1.3.6;bad", "1.fc44", "44", (1, 3, 6)),
+        self.assertTrue(provider.packagekit_security_floor("1.3.4", "3ubuntu1", "26.04", (1, 3, 4), compare))
+        self.assertEqual(compare.call_args.args, ("1.3.4-3ubuntu1", "1.3.4-3ubuntu1"))
+        compare = mock.Mock(side_effect=[-1, 0])
+        self.assertTrue(provider.packagekit_security_floor("1.3.1", "1+deb13u1", "13", (1, 3, 1), compare))
+        self.assertEqual(compare.call_args.args, ("1.3.1-1+deb13u1", "1.3.1-1+deb13u1"))
+        for version, release, platform, daemon, result in (
+            ("1.3.1", "1", "13", (1, 3, 1), -1),
+            ("1.3.1", "1ubuntu1", "13", (1, 3, 1), -1),
+            ("1.3.4", "2ubuntu1", "26.04", (1, 3, 4), -1),
+            ("1.3.4", "3", "13", (1, 3, 4), -1),
+            ("1.3.6", "1", "13", (1, 3, 4), 1),
+            ("1.3.6", "1", "13", (True, 3, 6), 1),
+            ("1.3.6", "1", "13", None, 1),
+            ("1.3.6;bad", "1", "13", (1, 3, 6), 1),
+            ("1.3.6", "1$(id)", "13", (1, 3, 6), 1),
         ):
-            with self.subTest(version=version, release=release, fedora=fedora, daemon=daemon):
-                self.assertFalse(provider.packagekit_security_floor(version, release, fedora, daemon,
-                                                                    mock.Mock(return_value=-1)))
+            with self.subTest(version=version, release=release, platform=platform, daemon=daemon):
+                self.assertFalse(provider.packagekit_security_floor(version, release, platform, daemon,
+                    mock.Mock(side_effect=[-1, -1] if result == -1 else [1])))
 
     def test_platform_identity_is_fixed_bounded_and_never_evaluated(self):
-        with mock.patch("builtins.open", mock.mock_open(read_data=b'ID=fedora\nVERSION_ID="44"\nNAME="ignored"\n')) as source:
-            self.assertEqual(provider.read_fedora_identity(), {"ID": "fedora", "VERSION_ID": "44"})
-            source.assert_called_once_with("/etc/os-release", "rb")
-            source().read.assert_called_once_with(65537)
-        for data in (b"ID=ubuntu\nID_LIKE=fedora", b"ID=fedora\nID=fedora", b"ID=$(false)",
-                     b"ID=fedora#variant", b'ID="fedora"#variant', b"ID=fedora #inline",
-                     b"ID='fedora", b"\xff", b"x" * 65537):
+        for data, expected in ((b'ID=debian\nVERSION_ID="13"\nNAME="ignored"\n', {"ID": "debian", "VERSION_ID": "13"}),
+                               (b'ID=ubuntu\nID_LIKE=debian\nVERSION_ID="26.04"\n',
+                                {"ID": "ubuntu", "ID_LIKE": "debian", "VERSION_ID": "26.04"})):
+            with self.subTest(data=data[:20]), mock.patch("builtins.open", mock.mock_open(read_data=data)) as source:
+                self.assertEqual(provider.read_platform_identity(), expected)
+                source.assert_called_once_with("/etc/os-release", "rb")
+                source().read.assert_called_once_with(65537)
+        for data in (b"ID=fedora\nVERSION_ID=44", b"ID=debian\nID=debian", b"ID=$(false)",
+                     b"ID=debian#variant", b'ID="debian"#variant', b"ID=debian #inline",
+                     b"ID='debian", b"\xff", b"x" * 65537):
             with self.subTest(data=data[:20]), mock.patch("builtins.open", mock.mock_open(read_data=data)):
                 with self.assertRaises(provider.SnapshotFailure):
-                    provider.read_fedora_identity()
+                    provider.read_platform_identity()
 
 
 class PackageKitExecutionTests(unittest.TestCase):
@@ -12240,7 +12247,7 @@ class RegionalInterruptionTests(unittest.TestCase):
             client = provider.RegionalMutation("locale-set", "LANG=C", "a" * 64,
                 mock.Mock(), mock.Mock(), gio, GLib)
             with self.subTest(signum=signum), self.catalog("closed-pipes", signal_number=signum) as processes:
-                with mock.patch.object(provider, "read_fedora_identity"), \
+                with mock.patch.object(provider, "read_platform_identity"), \
                         self.assertRaises(provider.RegionalCommandInterrupted) as raised:
                     self.run_client(client)
                 self.assertIn("no change was sent", raised.exception.detail)
@@ -12298,7 +12305,7 @@ class RegionalInterruptionTests(unittest.TestCase):
             client.loop = types.SimpleNamespace(run=start, quit=loop.quit)
             guard = GLib.timeout_add(200, guard_stop)
             try:
-                with mock.patch.object(provider, "read_fedora_identity"), \
+                with mock.patch.object(provider, "read_platform_identity"), \
                         contextlib.redirect_stderr(io.StringIO()) as diagnostic, \
                         self.assertRaises(provider.RegionalCommandInterrupted):
                     self.run_client(client)
@@ -12662,7 +12669,7 @@ class RegionalCommandTests(unittest.TestCase):
     def invoke(self, journal, mode="success", writer=None):
         factory, generation = self.setup_client(journal, mode)
         with mock.patch.dict(os.environ, {"XDG_STATE_HOME": str(pathlib.Path(journal.chain.path).parents[1])}), \
-                mock.patch.object(provider, "read_fedora_identity", return_value={"ID": "fedora"}), \
+                mock.patch.object(provider, "read_platform_identity", return_value={"ID": "debian"}), \
                 mock.patch.object(provider, "read_boot_id", return_value=self.boot_id), \
                 mock.patch.object(provider, "RegionalMutation", side_effect=factory), \
                 mock.patch.object(provider, "RegionalRead"), \
@@ -12738,8 +12745,8 @@ class RegionalCommandTests(unittest.TestCase):
                 state = provider.load_journal_state(journal.chain)
                 self.assertEqual(state.terminals[state.handoff.slot].state, "failed")
 
-    def test_non_fedora_rejects_before_opening_journal(self):
-        with mock.patch.object(provider, "read_fedora_identity", side_effect=provider.SnapshotFailure("unsupported", "Not Fedora")), \
+    def test_unsupported_platform_rejects_before_opening_journal(self):
+        with mock.patch.object(provider, "read_platform_identity", side_effect=provider.SnapshotFailure("unsupported", "Not Debian or Ubuntu")), \
                 mock.patch.object(provider, "open_journal_directory") as journal, \
                 mock.patch.object(provider, "RegionalMutation") as client, \
                 contextlib.redirect_stdout(io.StringIO()) as stdout, contextlib.redirect_stderr(io.StringIO()):
@@ -12869,7 +12876,7 @@ class DelegatedOwnerTests(unittest.TestCase):
                 command.assert_not_called()
             with self.session() as (path, _chain, journal), \
                     mock.patch.dict(os.environ, {"XDG_STATE_HOME": str(path.parents[1])}), \
-                    mock.patch.object(provider, "read_fedora_identity", return_value={"ID": "fedora"}), \
+                    mock.patch.object(provider, "read_platform_identity", return_value={"ID": "debian"}), \
                     mock.patch.object(provider, "read_boot_id", return_value=self.boot_id), \
                     mock.patch.object(provider, "delegated_command", side_effect=provider.SnapshotFailure("missing-provider", "Fixture tool missing")), \
                     mock.patch.object(provider, "launch_delegated_tool") as launch, \
@@ -13725,7 +13732,7 @@ class FixtureNativeSources:
         account = provider.AccountRecord("/arbitrary/current", "current", "Current user", "fixture", True)
         self.accounts = mock.Mock(return_value=provider.AccountInventory((account,), (account.path,), account.path, "available", ()))
         self.printers = mock.Mock(return_value=provider.CupsState("available", "socket-ready", (), ()))
-        self.repositories = mock.Mock(return_value=(provider.RepositoryRow("fedora", True, "Fedora"),
+        self.repositories = mock.Mock(return_value=(provider.RepositoryRow("debian", True, "Debian"),
             provider.RepositoryRow("disabled", False, "Disabled source")))
         self.delegate = mock.Mock(return_value=(("/usr/bin/fixed-fixture",), "Fixture tool"))
         self.admission = mock.Mock()
@@ -13908,16 +13915,16 @@ class NativeSnapshotTests(unittest.TestCase):
         with self.assertRaises(provider.SnapshotFailure):
             provider.validate_snapshot_size(["account\t" + "x" * (8 * 1024 * 1024)])
 
-    def test_real_native_admission_is_fedora_gated_and_does_not_commit(self):
+    def test_real_native_admission_is_platform_gated_and_does_not_commit(self):
         fixture = RecoverySnapshotTests()
         with fixture.journal() as journal:
             before = {name: os.pread(journal.descriptor(name), provider.JOURNAL_FILE_SIZE, 0) for name in provider.JOURNAL_NAMES}
             with mock.patch.dict(os.environ, {"XDG_STATE_HOME": str(pathlib.Path(journal.chain.path).parents[1])}), \
-                    mock.patch.object(provider, "read_fedora_identity", return_value={"ID": "fedora"}) as identity:
+                    mock.patch.object(provider, "read_platform_identity", return_value={"ID": "debian"}) as identity:
                 provider.NativeSnapshotSources().admission()
                 identity.assert_called_once_with()
             self.assertEqual(before, {name: os.pread(journal.descriptor(name), provider.JOURNAL_FILE_SIZE, 0) for name in provider.JOURNAL_NAMES})
-            with mock.patch.object(provider, "read_fedora_identity", side_effect=provider.SnapshotFailure("unsupported", "Not Fedora")), \
+            with mock.patch.object(provider, "read_platform_identity", side_effect=provider.SnapshotFailure("unsupported", "Not Debian or Ubuntu")), \
                     mock.patch.object(provider, "open_journal_directory") as open_journal:
                 with self.assertRaises(provider.SnapshotFailure):
                     provider.NativeSnapshotSources().admission()

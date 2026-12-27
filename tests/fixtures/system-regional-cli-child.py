@@ -5,7 +5,7 @@ import runpy
 import sys
 
 provider = runpy.run_path(sys.argv[1], run_name="regional_cli_child_fixture")
-provider["main"].__globals__["read_fedora_identity"] = lambda: {
+provider["main"].__globals__["read_platform_identity"] = lambda: {
     "ID": "fedora", "VERSION_ID": "44"
 }
 raise SystemExit(provider["main"](sys.argv[2:]))

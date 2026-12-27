@@ -6910,8 +6910,10 @@ def packagekit_security_floor(
     ``version`` is the upstream version and ``release`` the Debian revision of
     the installed packagekit package (for example ``1.3.4`` and
     ``3ubuntu1.2``). ``compare`` follows apt_pkg.version_compare semantics.
-    Ubuntu fixed the transaction-flag TOCTOU race (LP: #2148512) in
-    1.3.4-3ubuntu1, the equivalent of Fedora's 1.3.4-3.fc44 backport.
+    Ubuntu fixed the transaction-flag TOCTOU race (CVE-2026-41651,
+    LP: #2148512) in 1.3.4-3ubuntu1 and Debian 13 fixed it in
+    1.3.1-1+deb13u1 ("Do not allow re-invoking methods on non-new
+    transactions").
     """
     if (
         not isinstance(version, str) or not isinstance(release, str)
@@ -6929,6 +6931,9 @@ def packagekit_security_floor(
     return compare(candidate, "1.3.5") >= 0 or (
         version == "1.3.4" and "ubuntu" in release
         and compare(candidate, "1.3.4-3ubuntu1") >= 0
+    ) or (
+        version == "1.3.1" and "+deb13u" in release
+        and compare(candidate, "1.3.1-1+deb13u1") >= 0
     )
 
 
@@ -6955,9 +6960,6 @@ def read_platform_identity() -> dict[str, str]:
     except (OSError, UnicodeError, ValueError) as error:
         raise SnapshotFailure("unsupported", "Ubuntu/Debian platform identity is unavailable", "unsupported") from error
 
-
-# Compatibility alias for callers that predate the Ubuntu port.
-read_fedora_identity = read_platform_identity
 
 
 def recover_journal_active(
@@ -7862,10 +7864,10 @@ class PackageKitBackend:
             if not packagekit_security_floor(upstream, revision,
                                             identity.get("VERSION_ID", ""), version, apt_pkg.version_compare):
                 raise ValueError
-            if version == (1, 3, 4):
+            if version in {(1, 3, 1), (1, 3, 4)}:
                 self._require_running_backport_identity()
         except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError) as error:
-            raise SnapshotFailure("unsupported", "PackageKit requires 1.3.5 or Ubuntu security backport 1.3.4-3ubuntu1", "unsupported") from error
+            raise SnapshotFailure("unsupported", "PackageKit requires 1.3.5 or a Debian/Ubuntu security backport (1.3.1-1+deb13u1, 1.3.4-3ubuntu1)", "unsupported") from error
 
     def _require_running_backport_identity(self) -> None:
         """A release-only security fix needs more than the daemon's semantic version."""
