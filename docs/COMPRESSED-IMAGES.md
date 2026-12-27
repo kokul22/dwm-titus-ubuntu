@@ -1,5 +1,9 @@
 # Compressed system image builds
 
+> **dwm-titus for Debian & Ubuntu.** This page is upstream Fedora history kept
+> for reference. It does not describe this port's platform; see
+> `docs/UBUNTU-PORT.md` for the Debian & Ubuntu mapping.
+
 The compressed-image path prepares the complete desktop once in a disposable
 Fedora 45 virtual machine. Anaconda installs its local filesystem archive,
 then creates configuration for the account selected by the user. Package

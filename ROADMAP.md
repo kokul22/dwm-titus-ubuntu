@@ -1,5 +1,9 @@
 # Fedora 0.8 Roadmap
 
+> **dwm-titus for Debian & Ubuntu.** This page is upstream Fedora history kept
+> for reference. It does not describe this port's platform; see
+> `docs/UBUNTU-PORT.md` for the Debian & Ubuntu mapping.
+
 ## Current scope
 
 The four desktop features are implemented in PRs #424, #425, #422 and #423.

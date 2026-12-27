@@ -2,11 +2,12 @@
 
 ## Purpose
 
-> **Ubuntu port.** This fork replaces the upstream Fedora-only platform contract:
-> the supported platform is Ubuntu 25.04+ and its flavours/derivatives, using
-> apt/dpkg. ISO, kickstart, compressed-image and RPM packaging are out of scope
-> and removed. Where the text below says Fedora, DNF or RPM, read Ubuntu, apt
-> or dpkg; see `docs/UBUNTU-PORT.md` for the mapping.
+> **dwm-titus for Debian & Ubuntu.** This fork replaces the upstream Fedora-only
+> platform contract: the supported platforms are Debian 13 (trixie)+ and Ubuntu
+> 25.04+ and their derivatives, using apt/dpkg. ISO, kickstart, compressed-image
+> and RPM packaging are out of scope and removed. Where the text below says
+> Fedora, DNF or RPM, read Debian/Ubuntu, apt or dpkg; see `docs/UBUNTU-PORT.md`
+> for the mapping.
 
 This repository is a Fedora-only X11 desktop environment built around a
 heavily patched fork of suckless dwm and a managed Quickshell shell. The

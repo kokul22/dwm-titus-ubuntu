@@ -26,9 +26,9 @@ Quickshell). It was developed on Ubuntu 26.04 LTS with GNOME 50/GDM 50.
 | Fedora `quickshell` package | Built from source: `scripts/install-quickshell-ubuntu` (v0.3.2, `/usr/local`, crash handler off because Ubuntu lacks cpptrace) |
 | `adw-gtk3` RPM | adw-gtk3 v6.5 release tarball installed into `/usr/share/themes` |
 | RPM Fusion / COPR gaming | `--enable-ubuntu-gaming`: i386 architecture + multiverse; steam-installer, gamescope, gamemode, mangohud |
-| DNFDragora (software sources) | Quickshell build headers from `qt6-wayland-dev` | Also needs `qt6-wayland-private-dev` (Debian splits out the QtWaylandClient private headers); the package exists on Ubuntu too and is in the shared build profile |
+| DNFDragora (software sources) | Software & Updates (`software-properties-gtk`) on Ubuntu; Debian 13 has no such package, so the entry reports "The required administration command is not installed" |
+| Quickshell build headers from `qt6-wayland-dev` | Also needs `qt6-wayland-private-dev` (Debian splits out the QtWaylandClient private headers); the package exists on Ubuntu too and is in the shared build profile |
 | `wayland-protocols` new enough for Quickshell 0.3.2 | Debian 13 ships 1.44, which lacks `ext-background-effect`; `install-quickshell-ubuntu` fetches wayland-protocols 1.47 XML into its temporary build directory (nothing installed system-wide; override with `WAYLAND_PROTOCOLS_REF`) |
-| Software & Updates (`software-properties-gtk`) |
 | Update Center native updates: `dnf upgrade` | `apt update` then `apt full-upgrade` in the update terminal; PackageKit previews via python3-apt |
 | PackageKit security floor (Fedora build) | PackageKit ≥ 1.3.5, or a distro TOCTOU backport: Debian 13 `1.3.1-1+deb13u1`, Ubuntu `1.3.4-3ubuntu1` |
 | Initial image update with DNF mirror measurement | Dormant unless `/var/lib/dwm-titus/initial-update/pending.json` exists; then `apt-get update` + interactive `full-upgrade` |

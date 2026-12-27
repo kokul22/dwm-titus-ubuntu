@@ -1,5 +1,9 @@
 # Active Tasks
 
+> **dwm-titus for Debian & Ubuntu.** This page is upstream Fedora history kept
+> for reference. It does not describe this port's platform; see
+> `docs/UBUNTU-PORT.md` for the Debian & Ubuntu mapping.
+
 ## 0.8 integration and release publication
 
 User authorization (2026-11-04): merge PR #425 after thumbnail acceptance,
