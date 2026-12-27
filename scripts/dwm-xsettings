@@ -377,7 +377,7 @@ status() {
 }
 
 watch_owner() {
-	local identities identity pid pid_list='' wait_pid='' wait_status=0
+	local identities identity pid pid_list='' pid_file='' wait_pid='' wait_status=0
 	command -v pidwait >/dev/null 2>&1 || die 'pidwait is unavailable for XSETTINGS lifecycle watching'
 	[[ -n ${DISPLAY:-} ]] || die 'DISPLAY is required for XSETTINGS lifecycle watching'
 	load_config
@@ -394,17 +394,24 @@ watch_owner() {
 	# pidwait blocks on Linux pidfds. xsettingsd exits when its XSETTINGS
 	# selection is replaced, so process lifecycle covers both owner loss and an
 	# ordinary daemon exit without polling the status helper.
-	pidwait -p "$pid_list" >/dev/null 2>&1 &
+	# procps-ng 4.0.4 (Debian 13, Ubuntu 25.04-26.04) has no pidwait -p, so the
+	# PID is passed through -F, which every pidwait release supports. -F reads
+	# one PID; the first owner exiting is already a lifecycle change.
+	pid_file=$(mktemp "${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/dwm-xsettings-watch.XXXXXX") ||
+		die 'could not create the XSETTINGS lifecycle PID file'
+	printf '%s\n' "${pid_list%%,*}" >"$pid_file"
+	pidwait -F "$pid_file" >/dev/null 2>&1 &
 	wait_pid=$!
 	if [[ -n ${DWM_TEST_XSETTINGS_WATCH_READY:-} ]]; then
 		: >"$DWM_TEST_XSETTINGS_WATCH_READY"
 	fi
-	trap 'kill -TERM "$wait_pid" 2>/dev/null || true; wait "$wait_pid" 2>/dev/null || true; exit 129' HUP
-	trap 'kill -TERM "$wait_pid" 2>/dev/null || true; wait "$wait_pid" 2>/dev/null || true; exit 130' INT
-	trap 'kill -TERM "$wait_pid" 2>/dev/null || true; wait "$wait_pid" 2>/dev/null || true; exit 143' TERM
+	trap 'kill -TERM "$wait_pid" 2>/dev/null || true; wait "$wait_pid" 2>/dev/null || true; rm -f -- "$pid_file"; exit 129' HUP
+	trap 'kill -TERM "$wait_pid" 2>/dev/null || true; wait "$wait_pid" 2>/dev/null || true; rm -f -- "$pid_file"; exit 130' INT
+	trap 'kill -TERM "$wait_pid" 2>/dev/null || true; wait "$wait_pid" 2>/dev/null || true; rm -f -- "$pid_file"; exit 143' TERM
 	wait "$wait_pid" || wait_status=$?
 	wait_pid=
 	trap - HUP INT TERM
+	rm -f -- "$pid_file"
 	if ((wait_status != 0)); then
 		while IFS= read -r identity; do
 			[[ -z $identity ]] || ! identity_matches "$identity" ||
