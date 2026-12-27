@@ -274,16 +274,19 @@ elif action == 'set':
         assert state()["items"][0]["timeoutMs"] == 0
         version = subprocess.run(["quickshell", "--version"], env=env, capture_output=True, text=True,
                                  check=True, timeout=5).stdout
-        # This exact Fedora build has an inverted comparison in setText(): it
-        # discards changed labels before QML receives them. Keep other native
-        # replacement assertions active, and test our textChanged handler below.
-        broken_labels = "dacfa9de829ac7cb173825f593236bf2c21f637e" in version
+        # Quickshell before 0.3.2 (Debian 13 ships 0.3.0) and the dacfa9d
+        # pre-release have an inverted comparison in NotificationAction::setText:
+        # changed labels are discarded before QML receives them. Keep the other
+        # native replacement assertions active, and test our textChanged handler.
+        release = re.match(r"Quickshell (\d+)\.(\d+)\.(\d+)", version)
+        broken_labels = ("dacfa9de829ac7cb173825f593236bf2c21f637e" in version or
+                         (release is not None and tuple(map(int, release.groups())) < (0, 3, 2)))
         replacement_action = "new-go" if broken_labels else "go"
         notify_replace(identifier, "Changed label", [replacement_action, "New label"], 2)
         wait_for(lambda: state()["items"][0]["actions"] == [{"identifier":replacement_action, "text":"New label"}])
         assert not state()["items"][0]["hasDefaultAction"]
         if broken_labels:
-            print("SKIP native same-identifier relabel: installed Quickshell dacfa9d setText defect")
+            print("SKIP native same-identifier relabel: installed Quickshell setText defect (fixed in 0.3.2)")
         else:
             notify_replace(identifier, "Changed label", ["go", "Label only"], 2)
             wait_for(lambda: state()["items"][0]["actions"] == [{"identifier":"go", "text":"Label only"}])

@@ -318,9 +318,28 @@ if missing:
     raise SystemExit(77)
 
 
+class RuntimeDirectory(tempfile.TemporaryDirectory):
+    """Private XDG runtime that releases a session-activated document portal.
+
+    Debian/Ubuntu desktops ship xdg-desktop-portal, which the private session
+    bus may activate; its FUSE mount at $XDG_RUNTIME_DIR/doc outlives the test
+    until the bus exits and would make the directory impossible to remove.
+    """
+
+    def cleanup(self):
+        doc = os.path.join(self.name, "doc")
+        if os.path.ismount(doc):
+            for tool in ("fusermount3", "fusermount"):
+                if shutil.which(tool):
+                    subprocess.run([tool, "-u", "-z", doc], check=False,
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    break
+        super().cleanup()
+
+
 tmp_root = os.environ.get("DWM_TEST_WORKSPACE", os.environ.get("DWM_TEST_TMP_ROOT", os.environ.get("TMPDIR", "/tmp")))
 with tempfile.TemporaryDirectory(prefix="update-center-xvfb-", dir=tmp_root) as temp, \
-        tempfile.TemporaryDirectory(prefix="uc-runtime-", dir="/tmp") as runtime_temp:
+        RuntimeDirectory(prefix="uc-runtime-", dir="/tmp") as runtime_temp:
     base = Path(temp)
     home = base / "home"
     config_home = home / ".config"
