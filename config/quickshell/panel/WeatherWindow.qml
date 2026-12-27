@@ -1,21 +1,29 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import qs.core
 
 pragma ComponentBehavior: Bound
 
-ClickAwayPopup {
+// A managed FloatingWindow instead of a panel PopupWindow: on X11 the
+// override-redirect popup never receives keyboard focus from dwm, so the
+// city field could not be typed into. The title matches the "dwm weather"
+// window rule (floating, always on top).
+FloatingWindow {
     id: root
     required property var model
     required property var panelWindow
+    title: "dwm weather"
     visible: root.model.visible && root.panelWindow !== null
-    targetWindow: root.panelWindow
-    popupWidth: Theme.scaledSize(380)
-    popupHeight: weatherColumn.implicitHeight + Theme.popupPadding * 2
-    popupX: panelWindow ? (panelWindow.width - popupWidth) / 2 : 0
+    screen: root.panelWindow ? root.panelWindow.screen : null
+    implicitWidth: Theme.scaledSize(380)
+    // dwm keeps a floating window's first size, so reserve room for a fetched
+    // report instead of growing after the first fetch.
+    implicitHeight: Math.max(Theme.scaledSize(300), weatherColumn.implicitHeight + Theme.popupPadding * 2)
+    color: Theme.transparent
     property string draftLocation: ""
     property string draftUnit: "c"
-    onDismissed: root.model.close()
+    onClosed: root.model.close()
     function synchronize() { root.draftLocation = root.model.location; root.draftUnit = root.model.unit; }
     onVisibleChanged: if (visible) { root.synchronize(); Qt.callLater(function() { city.forceActiveFocus(); }); }
     Connections {
@@ -53,6 +61,7 @@ ClickAwayPopup {
                     maximumLength: 120
                     Accessible.name: "Weather city"
                     onTextEdited: root.draftLocation = text
+                    Keys.onEscapePressed: event => { root.model.close(); event.accepted = true; }
                     onAccepted: if (!root.model.busy && text.trim()) root.model.fetch(root.draftLocation, root.draftUnit)
                 }
             }
@@ -64,6 +73,8 @@ ClickAwayPopup {
                     enabled: !root.model.busy && root.draftLocation.trim().length > 0
                     onActivated: root.model.fetch(root.draftLocation, root.draftUnit)
                 }
+                Item { Layout.fillWidth: true }
+                ShellButton { label: "Close"; onActivated: root.model.close() }
             }
             UiText { Layout.fillWidth: true; visible: text.length > 0; text: root.model.message; color: Theme.warning; wrapMode: Text.WordWrap }
             UiText {

@@ -201,11 +201,9 @@ PanelWindow {
             }
 
             PanelPill {
-                objectName: "clockPill"
                 Layout.preferredWidth: clockLabel.implicitWidth + Theme.pillHorizontalPadding * 2
                 Layout.preferredHeight: Theme.pillHeight
                 outlined: true
-                hovered: clockMouse.containsMouse
 
                 UiText {
                     id: clockLabel
@@ -214,18 +212,6 @@ PanelWindow {
                     text: root.clock.panelText
                     color: Theme.textStrong
                     font.bold: true
-                }
-
-                // Clicking the date/time opens the calendar popup, whether or
-                // not the separate calendar widget is enabled on the panel.
-                MouseArea {
-                    id: clockMouse
-
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    acceptedButtons: Qt.LeftButton
-                    onClicked: root.popupRequested(root, "calendar")
                 }
             }
 
