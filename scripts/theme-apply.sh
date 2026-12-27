@@ -1395,6 +1395,27 @@ if [[ $RUNTIME_ONLY == 0 && $LIVE_ONLY == 0 &&
 	fi
 fi
 
+# libXcursor and xcb-cursor (Qt/Quickshell) only search ~/.local/share/icons,
+# ~/.icons, /usr/share/icons and /usr/share/pixmaps. A /usr/local install puts
+# the bundled cursors outside that path, so newly started Qt clients fell back
+# to Adwaita. Publish a per-user link when the theme is only under /usr/local.
+cursor_theme_resolvable() {
+	local root
+	for root in "${XDG_DATA_HOME:-$HOME/.local/share}/icons" "$HOME/.icons" /usr/share/icons; do
+		[[ -n $(find "$root/$1/cursors" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null) ]] && return 0
+	done
+	return 1
+}
+if [[ $RUNTIME_ONLY == 0 && $TRANSACTIONAL_APPLY == 0 && -n $CURSOR_THEME &&
+	$CURSOR_THEME != */* ]] && ! cursor_theme_resolvable "$CURSOR_THEME" &&
+	[[ -d /usr/local/share/icons/$CURSOR_THEME/cursors ]]; then
+	CURSOR_LINK_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/icons"
+	if mkdir -p "$CURSOR_LINK_DIR" && [[ ! -e $CURSOR_LINK_DIR/$CURSOR_THEME ]]; then
+		ln -sfn "/usr/local/share/icons/$CURSOR_THEME" "$CURSOR_LINK_DIR/$CURSOR_THEME" ||
+			echo 'theme-apply: could not link cursor theme into the user icon path' >&2
+	fi
+fi
+
 # Refresh cached named cursors in existing clients as well as the root window.
 if [[ $RUNTIME_ONLY == 0 && $TRANSACTIONAL_APPLY == 0 && -n ${DISPLAY:-} ]]; then
 	CURSOR_RELOAD_HELPER=${DWM_APPEARANCE_CURSOR_HELPER:-$script_dir/dwm-cursor-reload}
