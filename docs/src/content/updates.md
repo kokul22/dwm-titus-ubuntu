@@ -1,6 +1,6 @@
 ---
 title: Updates
-description: Keep dwm-titus, Fedora packages, Flatpak applications, and mise tools current from the panel Update Center or Settings.
+description: Keep dwm-titus, Debian/Ubuntu packages, Flatpak applications, and mise tools current from the panel Update Center or Settings.
 navLabel: Updates
 eyebrow: Stay current
 ---
@@ -10,15 +10,15 @@ eyebrow: Stay current
 dwm-titus has two update surfaces: the **Update Center** in the panel and the
 **Desktop updates** card in Settings > System. Both report failures instead of
 claiming success. Settings previews desktop changes before starting, and the
-Fedora flow shows DNF's transaction plan for confirmation after the terminal
-opens.
+system package flow shows apt's transaction plan for confirmation after the
+terminal opens.
 
 ## Panel Update Center
 
 Click the update indicator beside the clock to open the Update Center popup.
 It lists the providers that are available on the machine:
 
-- Fedora packages
+- Debian or Ubuntu packages (labelled after your system)
 - the managed dwm-titus desktop
 - Flatpak applications
 - mise-managed tools, when mise is installed
@@ -35,24 +35,26 @@ Center popup itself. Refresh preferences set the periodic repository check and
 whether the indicator stays visible when everything is current. Reconnecting a
 network triggers a fresh check; manual refresh still works offline.
 
-Fedora updates run the installed DNF5 directly, with its normal transaction
-plan and confirmation prompt. No automatic Yes is supplied, and nothing
-reboots the machine automatically. PackageKit provides read-only update
-discovery; an existing PackageKit operation must finish or be recovered before
-a new DNF transaction starts.
+System package updates run `sudo apt update` followed by
+`sudo apt full-upgrade` directly, with apt's normal transaction plan and
+confirmation prompt. No automatic Yes is supplied, and nothing reboots the
+machine automatically. PackageKit provides read-only update discovery; an
+existing PackageKit operation must finish or be recovered before a new apt
+transaction starts.
 
 Choosing **Recover** reattaches to or reconciles interrupted provider work,
-including a desktop update that is still running. For an interrupted DNF update
-it retries the normal DNF workflow under DNF's lock with a fresh plan and
+including a desktop update that is still running. For an interrupted apt update
+it retries the normal apt workflow under apt's lock with a fresh plan and
 confirmation. Recovery is not a rollback and does not prove the earlier attempt
 succeeded.
 
 ## Desktop updates in Settings
 
-The first card in **Settings > System** checks the desktop against official
-`main`. It covers the managed Quickshell configuration, dwm, installed commands,
-managed data, and cursor assets. Fedora package updates below it continue to
-manage the Quickshell RPM and other packages.
+The first card in **Settings > System** checks the desktop against `main` of the
+git source recorded in `/etc/dwm-titus/source` (this port by default). It covers the managed Quickshell configuration, dwm, installed commands,
+managed data, and cursor assets. System package updates below it continue to
+manage distribution packages. On Ubuntu, Quickshell is built from source;
+rebuild it after Qt upgrades with `scripts/install-quickshell-ubuntu --force`.
 
 Opening System checks once with a five-minute cache; **Check again** bypasses it.
 **Update desktop** previews the operation and any missing required packages.
@@ -76,17 +78,17 @@ unrelated files are retained without advancing Git HEAD; external development
 checkouts are left untouched. Keep development work in a separate checkout so
 managed installation updates do not replace its files.
 
-## Initial Fedora update
+## Initial package update
 
-Fresh images from 0.7.2 offer an initial package update once repositories become
+A fresh installation can run one initial package update once repositories are
 reachable. Choose **Later** to defer it, or run:
 
 ```bash
 dwm-initial-update
 ```
 
-The helper requests authorization, measures mirrors, validates the enabled
-repositories, and shows DNF's proposed upgrade. Enter accepts the `[Y/n]` prompt
+The helper requests authorization, refreshes apt's package indexes, validates
+the configured repositories, and shows apt's proposed upgrade. Enter accepts the `[Y/n]` prompt
 and `n` cancels. It does not enable repositories, change image variants, or
 reboot automatically. Completion is recorded in
 `/var/lib/dwm-titus/initial-update/complete.json`; retry with `dwm-initial-update`
@@ -103,5 +105,5 @@ install the desktop updater and its root-owned authorization helper. After that,
 the Update Center and Settings > System can manage later updates.
 
 For the complete contracts, see
-[Desktop updates and recovery](https://github.com/ChrisTitusTech/dwm-titus/blob/main/docs/DESKTOP-UPDATES.md)
-and [Initial update and DNF defaults](https://github.com/ChrisTitusTech/dwm-titus/blob/main/docs/INITIAL-UPDATE.md).
+[Desktop updates and recovery](https://github.com/kokul22/dwm-titus-ubuntu/blob/main/docs/DESKTOP-UPDATES.md)
+and [Initial update](https://github.com/kokul22/dwm-titus-ubuntu/blob/main/docs/INITIAL-UPDATE.md).

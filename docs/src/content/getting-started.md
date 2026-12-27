@@ -7,8 +7,8 @@ eyebrow: First session
 
 # Getting Started
 
-> dwm-titus is a Fedora-only X11 desktop. These instructions assume a supported
-> Fedora installation completed through the Fedora image or `install.sh`.
+> dwm-titus for Debian & Ubuntu is an X11 desktop. These instructions assume a
+> supported Debian 13+ or Ubuntu 25.04+ system installed through `install.sh`.
 
 After installing, the first thing to know: **Super** = the Windows key.
 

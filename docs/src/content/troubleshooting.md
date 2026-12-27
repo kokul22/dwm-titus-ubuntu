@@ -11,13 +11,13 @@ eyebrow: Get unstuck
 
 If the prompt says the login keyring did not get unlocked, run
 `dwm-diagnostics` or open System Health. The keyring daemon and its PAM login
-module are separate Fedora packages; a working daemon does not prove automatic
+module are separate packages; a working daemon does not prove automatic
 unlock is available. The display manager's PAM stack must also load
 `pam_gnome_keyring.so`; installing the packages alone does not configure that
 stack. Install missing packages with:
 
 ```sh
-sudo dnf install gnome-keyring gnome-keyring-pam
+sudo apt install gnome-keyring libpam-gnome-keyring
 ```
 
 Log out and back in with your account password. All installer profiles and
@@ -83,7 +83,7 @@ Or use the [Control Center](./control-center.html) -> **System Health**.
 ## Terminal Won't Open (`Super`+`X`)
 
 - Run `alacritty` from an existing shell to inspect its error directly
-- Install Alacritty with `sudo dnf install alacritty`
+- Install Alacritty with `sudo apt install alacritty`
 - Confirm the fixed terminal in `config/hotkeys.toml`:
   ```toml
   [vars]

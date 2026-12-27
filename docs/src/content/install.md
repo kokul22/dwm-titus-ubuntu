@@ -1,123 +1,28 @@
 ---
-title: Fedora Installation
-description: Install the complete dwm-titus Fedora X11 desktop from an image or onto an existing Fedora system.
+title: Installation
+description: Install dwm-titus for Debian & Ubuntu onto an existing Debian 13+ or Ubuntu 25.04+ system.
 navLabel: Installation
 eyebrow: Start here
 ---
 
-# Fedora Installation
+# Installation
 
-> **dwm-titus is Fedora-only.** Fedora Linux with Xorg is required for every
-> supported installation, package, test, and release path.
+> **dwm-titus for Debian & Ubuntu** installs the desktop onto an existing
+> Debian 13 "trixie" (or newer) or Ubuntu 25.04 (or newer) system, including
+> official Ubuntu flavours and derivatives whose `/etc/os-release` reports
+> `ID_LIKE=debian` or `ID_LIKE=ubuntu`. Xorg is required.
 
-The 0.8 release targets Fedora 45 x86_64, while retaining Fedora 44 support for
-existing-system installation, source updates and desktop runtime. See the
-[0.8 qualification record](https://github.com/ChrisTitusTech/dwm-titus/blob/main/docs/RELEASE-0.8.0.md)
-for tested paths and hardware limits. The current 0.8.0 offline images install
-Fedora 45 and include the Wi-Fi package/plugin fix from #368. Supported source
-updates also reconcile missing Wi-Fi packages on installed systems. Download
-new media to replace older saved ISOs.
+This port has no ISO or image. Quickshell needs Qt 6.6 or newer, so
+Ubuntu 24.04-based systems (Qt 6.4) are not supported. On Debian the installer
+uses a packaged Quickshell 0.3.0+ (for example from `trixie-backports`) when an
+enabled repository offers it; on Ubuntu it builds the pinned release from source
+with `scripts/install-quickshell-ubuntu`.
 
 ## Dependencies
 
 See [Desktop Dependencies](/dependencies.html) for a component-by-component
 breakdown of the window manager, shell, services, applications, build tools,
-and the differences between installation profiles and image variants.
-
-## Fedora ISO (Recommended for a New Installation)
-
-The current 0.8.0 offline images install a complete Fedora 45 x86_64
-desktop from a compressed system image. Packages are included, so installation
-works without an Internet connection or software selection.
-
-| Image | Download |
-| --- | --- |
-| Standard | [Download standard ISO](https://downloads.christitus.com/iso/dwm-titus.iso) |
-| NVIDIA | [Download NVIDIA ISO](https://downloads.christitus.com/iso/dwm-titus-nvidia.iso) |
-| Checksums | [Download SHA256SUMS](https://downloads.christitus.com/iso/SHA256SUMS) |
-
-The download URLs always serve the current builds. Download a fresh checksum
-file with your selected ISO. If a build changes while you have a partial
-download, start again instead of resuming the older file. The build manifest
-records the version, size and SHA-256 of each current image.
-
-Use the standard image unless you need the proprietary NVIDIA driver packages.
-Both include LightDM, dwm, Quickshell, Brave Origin, Celluloid, mpv, sxiv, Thunar,
-Alacritty, Starship, Herdr, fonts, Papirus icons, Gear Lever, and `maim` with region capture and
-clipboard dependencies. Fresh accounts use Brave Origin for web browsing,
-Celluloid for its supported audio/video formats, sxiv for its supported image
-formats, Thunar for folders, and Alacritty for the terminal. Existing application
-preferences are preserved; use Settings > Defaults to change them. Internet
-access is needed for later updates and additional software.
-
-### Verify the Download
-
-Save your selected ISO and `SHA256SUMS` in the same directory. On Linux, run:
-
-```sh
-sha256sum --ignore-missing -c SHA256SUMS
-```
-
-Your selected ISO must report `OK`; do not continue with a mismatch. For a
-resumable standard-image download from the command line:
-
-```sh
-curl --fail --location --continue-at - --remote-name \
-  https://downloads.christitus.com/iso/dwm-titus.iso
-curl --fail --location --remote-name \
-  https://downloads.christitus.com/iso/SHA256SUMS
-sha256sum --ignore-missing -c SHA256SUMS
-```
-
-For NVIDIA, use the NVIDIA ISO link from the table with the same checksum file.
-
-### Install from USB
-
-1. Write the ISO as a disk image to an **8 GB or larger USB drive** using a USB
-   image writer. This erases the USB drive; copying the ISO file onto it is not
-   the same as writing the image.
-2. Boot the USB and use the default normal installation entry. The optional
-   media-test entry is also available. Qualification used Secure Boot disabled;
-   Secure Boot support is not verified.
-3. Select your language and keyboard, time zone, installation disk and partition
-   layout. Create your user account and select administrator access.
-4. Review the proposed disk changes and choose **Begin Installation**. The
-   compressed image provides the package set; there is no installation-source
-   or software-selection step and no network connection is required.
-5. Once installation finishes, reboot and remove the USB. Log in through LightDM
-   using the **dwm** session. The desktop is already installed; you do not need to
-   run the existing-system installer below.
-
-`Super` is usually the Windows key. Open the default file manager with `Super+E`, open a terminal
-with `Super+X`, take a full
-screenshot with `Super+P`, select a region with `Super+Shift+P`, or copy a region
-to the clipboard with `Super+Ctrl+P`.
-
-For the current version, checksums, build validation and hardware qualification
-limits, see the [build notes](https://downloads.christitus.com/iso/BUILD-NOTES.md)
-and [build manifest](https://downloads.christitus.com/iso/BUILD-MANIFEST.json).
-Check those notes before installing, especially for NVIDIA hardware, Secure Boot
-and firmware combinations that may not have been qualified.
-
-## Existing Fedora System: Quick Install
-
-The easiest way is via [Linutil](https://christitus.com/linux):
-
-```bash
-curl -fsSL https://christitus.com/linux | sh
-```
-
-In the TUI, press `v` to multi-select, then select **dwm**, **bash prompt**,
-and **alacritty**. Press `Enter` to install.
-
-Herdr is optional. To add its checksum-verified helper after the Linutil path,
-run:
-
-```bash
-install-herdr
-```
-
-![The dwm-titus applications menu in Linutil](/images/linutil-applications.png)
+and the differences between installation profiles.
 
 ## Manual Install
 
@@ -126,8 +31,8 @@ install-herdr
 For a first-time source install:
 
 ```bash
-git clone https://github.com/ChrisTitusTech/dwm-titus.git
-cd dwm-titus
+git clone https://github.com/kokul22/dwm-titus-ubuntu.git
+cd dwm-titus-ubuntu
 ```
 
 If you already have a checkout, enter that directory instead of cloning again.
@@ -136,8 +41,8 @@ first.
 
 ### 2. Dependencies
 
-The supported dependency path is the installer because it resolves Fedora
-package names from the shared map:
+The supported dependency path is the installer because it resolves Debian and
+Ubuntu package names from the shared map:
 
 ```bash
 ./install.sh --dry-run --non-interactive --profile core
@@ -147,48 +52,26 @@ package names from the shared map:
 Use `core` for the required build/X11/session packages, Alacritty, and media applications,
 `recommended` for the complete everyday desktop, or `full` for optional extras
 such as file-manager integration, wallpapers, and
-display-manager setup. On x86_64 Fedora, `full` can also install Steam,
+display-manager setup. On x86_64, `full` can also install Steam,
 Gamescope, GameMode, and MangoHud after repository approval.
 Every profile includes GNOME Keyring and its PAM module for credential storage
 and support for automatic unlock at password login. Unlock also requires the
 display manager's PAM stack to load `pam_gnome_keyring.so` and matching account
 and keyring passwords; installing the packages does not configure PAM services.
-The installer separately asks before enabling RPM Fusion nonfree for Steam
-and, on Fedora 44, the `christitustech/copr-fedora` COPR for patched Gamescope.
-Fedora 45 uses distribution Gamescope and omits that unavailable COPR. Declining skips the
+The installer separately asks before enabling the i386 architecture and the
+`multiverse` (Ubuntu) or `contrib` (Debian) component for Steam, keeping a
+`*.dwm-titus.bak` copy of every apt source file it edits. Gamescope comes from
+the distribution (Debian trixie: `trixie-backports`). Declining skips the
 gaming subset without affecting other full-profile extras.
 
-### Optional Path File Manager
+### File manager
 
-[Path](https://github.com/ChrisTitusTech/Path) is packaged as `path` in the
-[christitustech/copr-fedora COPR](https://copr.fedorainfracloud.org/coprs/christitustech/copr-fedora/).
-To install it explicitly on Fedora 44 x86_64 (the Fedora 45 COPR is unavailable):
-
-```bash
-sudo dnf copr enable christitustech/copr-fedora
-sudo dnf install path
-```
-
-The Fedora 44 full installer attempts Path after its existing gaming-repository approval
-step, or uses an already enabled COPR. If the package is unavailable, it skips
-Path and retains Thunar. The installer does not enable a repository solely for
-Path. The explicit commands above do not require opting into gaming packages.
-
-Fresh recommended/full and image accounts use `thunar.desktop` for folders on
-every supported Fedora release, including when optional Path is installed.
-Core seeds this association only when Thunar is already installed. Existing MIME preferences are preserved. To select
-Path on an existing account, use Settings > Default Applications or:
-
-```bash
-dwm-default-apps set-role file-manager pathfm.desktop
-```
-
-Before removing Path, select Thunar with
-`dwm-default-apps set-role file-manager thunar.desktop`. Seeding does not rewrite
-an existing MIME preference file after removal. File chooser portals continue
-to use GTK: the current Path package opens a chooser but does not implement
-caller cancellation through `org.freedesktop.portal.Request.Close`. Using Path
-for folder browsing does not require its file chooser portal.
+Fresh recommended/full accounts use `thunar.desktop` for folders. Core seeds
+this association only when Thunar is already installed. Existing MIME
+preferences are preserved. The upstream Path file manager is distributed only
+as a Fedora COPR package and is not installed by this port; if you install it
+yourself, select it with Settings > Default Applications or
+`dwm-default-apps set-role file-manager pathfm.desktop`.
 
 ### 3. Build and synchronize
 
@@ -211,9 +94,10 @@ session restart to verify the active runtime.
 ./install.sh
 ```
 
-The script requires `ID=fedora` before handling dependency installation, font
-copying, display-manager integration, or config placement. Every other
-operating-system identity is rejected before changes are made.
+The script requires a Debian- or Ubuntu-family `/etc/os-release` and `apt-get`
+before handling dependency installation, font copying, display-manager
+integration, or config placement. Every other operating-system identity is
+rejected before changes are made.
 Existing user configuration and `.xinitrc` files are preserved. Upgrades remove
 the known legacy `dwm-graphical-session.service` and
 `wm-graphical-session.service` early-start configuration so XDG applications
@@ -223,7 +107,7 @@ units are disabled from early startup but otherwise preserved.
 System files are installed with `sudo`, while configuration and data under the
 user's XDG directories are installed as that user.
 
-If a v0.6.0 Fedora image left the default XDG parents owned by root, first
+If an earlier root-run install left the default XDG parents owned by root, first
 verify that none of them is a symbolic link, then repair only those parents and
 rerun the installer:
 
@@ -245,7 +129,7 @@ done
 This repair is intentionally non-recursive so it does not change unrelated
 user files.
 
-Every profile and Fedora image defaults to Alacritty without Herdr. With the
+Every profile defaults to Alacritty without Herdr. With the
 explicit `--install-herdr` option, the repository downloads the official
 `https://herdr.dev/install.sh` into an isolated staging directory and verifies
 repository-pinned SHA-256 checksums for both that installer and its resulting
@@ -272,31 +156,29 @@ Installer package profiles are selected with `DWM_INSTALL_PROFILE`:
 - `recommended`: `core` plus the recommended desktop layer such as Quickshell,
   Picom, Feh, Dex, Thunar, fonts, theming, screenshot, audio, Bluetooth control and
   tray tools, brightness tools, Flatpak, the GTK desktop portal, PackageKit,
-  AccountsService, CUPS, and the Fedora printer configuration tool. These
+  AccountsService, CUPS, and `system-config-printer`. These
   system services are prerequisites for the planned Phase 6 Settings update,
   account-summary, and printer entry points. The profile also adds Flathub for
   the target user, installs Gear Lever as the default AppImage manager, installs
-  the available Fedora GTK theme packages, and installs Nordic system-wide for
+  the available Debian/Ubuntu GTK theme packages, and installs Nordic system-wide for
   the default Nord theme. Source-checkout synchronization does not infer this
   profile from independently installed programs. Existing installations must
   rerun the recommended or full installer to add the Phase 6 PackageKit,
-  Python RPM binding, AccountsService, CUPS, and printer-tool packages.
+  `python3-apt` binding, AccountsService, CUPS, and printer-tool packages.
 - `full`: `recommended` plus optional extras such as Thunar SMB-share
   browsing, network tray utilities,
-  wallpapers, and display-manager setup. x86_64 Fedora full installs also
+  wallpapers, and display-manager setup. x86_64 full installs also
   include Steam, Gamescope, and 64-bit and 32-bit GameMode and MangoHud support
-  after separate repository approval.
-  The installer enables RPM Fusion nonfree for Steam and, on Fedora 44, the
-  `christitustech/copr-fedora` COPR for Gamescope. Fedora 45 uses distribution
-  Gamescope without the unavailable COPR. It adds the invoking user to the `gamemode`
-  group; log out and back in before using its privileged tuning helpers.
+  after separate repository approval (i386 plus `multiverse` on Ubuntu or
+  `contrib` on Debian). It adds the invoking user to the `gamemode` group; log
+  out and back in before using its privileged tuning helpers.
 
 The default is `full` to preserve the historical automated installer behavior.
 Existing source-checkout installations upgrading into Phase 6 should rerun
 `./install.sh --profile recommended` (or `full`) to install the new system
 management packages; a dry run previews the added packages first. The update
-does not remove packages or alter the host SELinux policy.
-If `maim` is unavailable in the enabled Fedora repositories, the installer
+does not remove packages.
+If `maim` is unavailable in the enabled apt repositories, the installer
 skips that add-on instead of failing the desktop install and reports that the
 screenshot hotkeys are unavailable.
 
@@ -318,10 +200,10 @@ packaging checks, or scripted validation, use the non-interactive flags:
 ```bash
 ./install.sh --dry-run --non-interactive --profile core
 ./install.sh --non-interactive --yes --profile recommended
-./install.sh --non-interactive --yes --profile full --enable-fedora-gaming-repos
+./install.sh --non-interactive --yes --profile full --enable-gaming
 ```
 
-Without `--enable-fedora-gaming-repos`, unattended Fedora full installs skip
+Without `--enable-gaming`, unattended full installs skip
 Steam, Gamescope, GameMode, and MangoHud rather than changing repository trust.
 
 Herdr is skipped for every profile unless `--install-herdr` or
@@ -342,11 +224,11 @@ user-owned choice.
 
 ## Source Updates and Recovery
 
-Settings > System now offers **Desktop updates** above Fedora updates. It checks
-official `main`, detects stale managed files, and installs a confirmed update
+Settings > System offers **Desktop updates** above the Debian or Ubuntu
+package updates. It checks `main` of the source in `/etc/dwm-titus/source`, detects stale managed files, and installs a confirmed update
 with progress and recovery records. Existing installations use the source
 procedure below once to install that support. See
-[Desktop updates and recovery](https://github.com/ChrisTitusTech/dwm-titus/blob/main/docs/DESKTOP-UPDATES.md) for the update
+[Desktop updates and recovery](https://github.com/kokul22/dwm-titus-ubuntu/blob/main/docs/DESKTOP-UPDATES.md) for the update
 contract, restart behavior, and interrupted-operation recovery.
 
 Before a source update, save the current checkout and user configuration. Run
@@ -412,7 +294,7 @@ printf 'Recovery backup: %s\n' "$backup_dir"
 
 The source archive includes your `config.h` and Git state. Keep the backup
 private: application configuration can contain credentials. This backs up
-source and configuration, not Fedora packages or all personal data. The user
+source and configuration, not system packages or all personal data. The user
 archive records the effective XDG paths, symlink layout, and the contents of
 referenced writable targets, including dotfiles outside the checkout. A missing
 or read-only link target stops the recipe; resolve it or back it up separately
@@ -444,7 +326,7 @@ dwm-diagnostics
 
 If an update is interrupted, retain its log and rerun the same installer and
 synchronization commands after fixing the reported cause. Do not interrupt an
-active RPM transaction as a recovery technique. If the desktop is unusable,
+active apt or dpkg transaction as a recovery technique. If the desktop is unusable,
 switch to a TTY with Ctrl+Alt+F3 and log in as the same user.
 
 To restore a backup, set `backup_dir` to the exact path printed above. Close the
@@ -485,7 +367,7 @@ source, or manually running `theme-apply.sh` can replace the restored integratio
 values again. To explicitly resume automatic convergence without changing the
 source, remove `$appearance_state/integration-suppress` (reconstruct that path
 from the recovery block in a new shell). Keep both directories until runtime
-verification passes. This procedure does not downgrade RPMs, remove files created after the backup, or
+verification passes. This procedure does not downgrade packages, remove files created after the backup, or
 undo external service and firmware changes. Package update recovery is a
 separate operation in Settings; follow its recorded transaction guidance.
 
@@ -567,8 +449,8 @@ session, a custom `.xinitrc` can use `exec dwm` instead.
 
 ## Minimal Session Profile
 
-The minimal supported profile is useful for lean Fedora systems, recovery
-sessions, and minimal Fedora qualification. It keeps only:
+The minimal supported profile is useful for lean Debian or Ubuntu systems, recovery
+sessions, and minimal-profile qualification. It keeps only:
 
 - an X11 server and either a display-manager session or `startx`
 - D-Bus session support
@@ -611,12 +493,11 @@ Commands such as `dwm-terminal -e sh -c 'command'` always bypass Herdr.
 
 ### Flatpak prerequisites
 
-Recommended and full installs install the Fedora Flatpak package before
+Recommended and full installs install the distribution `flatpak` package before
 configuring the official Flathub remote for the target user. Gear Lever
 setup verifies the remote matching an existing app, or prepares the user remote
 before a new installation. Preinstalled system apps use the existing system
-remote so fresh image account setup remains offline. Factory images
-perform the same checks in system scope before installing Flatpak apps. Repeated
+remote. Repeated
 setup preserves existing apps and remotes; an unreadable, disabled, or conflicting
 Flathub remote stops dependent installs with an error.
 
@@ -624,16 +505,3 @@ After resolving a setup failure, retry `scripts/install-gearlever` from the
 source checkout. To prepare the user remote independently, run
 `scripts/dwm-flatpak-setup --user`. If Flatpak is missing, rerun
 `./install.sh --profile recommended` first.
-
-### Default image storage layout
-
-Both Fedora image variants default to regular partitions with `/home` as an
-ordinary directory on the root (`/`) filesystem, sharing its free space. The XFS root partition grows to use the selected
-drive's available capacity after boot partitions, without the Fedora Server
-automatic-layout size cap. Anaconda
-creates the boot partitions required by BIOS or UEFI. Select the intended
-installation drive in Anaconda and review any destructive storage changes before
-confirming. Fedora Anaconda may initially select every attached disk when
-loading Kickstart: deselect all drives you do not intend to install onto. The
-public profiles do not authorize disk erasure or bypass storage review. Custom
-partitioning remains available for a different layout.

@@ -16,7 +16,7 @@ interface Props {
 
 const { frontmatter, wide = false } = Astro.props;
 const title = Astro.props.title ?? frontmatter?.title ?? "Documentation";
-const description = Astro.props.description ?? frontmatter?.description ?? "Documentation for the dwm-titus Fedora X11 desktop.";
+const description = Astro.props.description ?? frontmatter?.description ?? "Documentation for dwm-titus for Debian & Ubuntu, an X11 desktop.";
 const eyebrow = Astro.props.eyebrow ?? frontmatter?.eyebrow ?? "Documentation";
 const pathname = Astro.url.pathname;
 const currentHref = pathname === "/" || pathname === "/index.html" ? "/install.html" : pathname;
@@ -53,15 +53,15 @@ const canonical = new URL(pathname === "/index.html" ? "/" : pathname, Astro.sit
         </button>
         <a class="site-brand" href="/" aria-label="dwm-titus documentation home">
           <span class="site-mark">d</span>
-          <span><strong>dwm-titus</strong><small>Fedora X11 desktop</small></span>
+          <span><strong>dwm-titus</strong><small>for Debian &amp; Ubuntu</small></span>
         </a>
         <div class="site-header-actions">
-          <a class="header-link" href="https://github.com/ChrisTitusTech/dwm-titus/releases/latest">Get the latest release</a>
+          <a class="header-link" href="https://github.com/kokul22/dwm-titus-ubuntu/releases/latest">Get the latest release</a>
           <button class="theme-button" type="button" aria-label="Switch color theme" data-theme-button>
             <span class="theme-sun" aria-hidden="true">Light</span>
             <span class="theme-moon" aria-hidden="true">Dark</span>
           </button>
-          <a class="repo-button" href="https://github.com/ChrisTitusTech/dwm-titus">GitHub <span aria-hidden="true">-&gt;</span></a>
+          <a class="repo-button" href="https://github.com/kokul22/dwm-titus-ubuntu">GitHub <span aria-hidden="true">-&gt;</span></a>
         </div>
       </div>
     </header>
@@ -70,7 +70,7 @@ const canonical = new URL(pathname === "/index.html" ? "/" : pathname, Astro.sit
       <aside class="sidebar" aria-label="Documentation navigation">
         <div class="sidebar-intro">
           <span class="status-dot"></span>
-          <span>Fedora only / X11 native</span>
+          <span>Debian 13+ / Ubuntu 25.04+ / X11 native</span>
         </div>
         <nav>
           <p class="nav-label">Explore the desktop</p>
@@ -109,8 +109,8 @@ const canonical = new URL(pathname === "/index.html" ? "/" : pathname, Astro.sit
           {next ? <a class="page-next" href={next.href}><span>Next</span><strong>{next.label}</strong></a> : <span></span>}
         </nav>
         <footer class="site-footer">
-          <p>dwm-titus is an open source Fedora X11 desktop.</p>
-          <p><a href="https://github.com/ChrisTitusTech/dwm-titus/blob/main/LICENSE">License</a> <span>/</span> <a href="https://github.com/ChrisTitusTech/dwm-titus/issues">Report an issue</a></p>
+          <p>dwm-titus for Debian &amp; Ubuntu is an open source X11 desktop, ported from Chris Titus Tech's dwm-titus (MIT).</p>
+          <p><a href="https://github.com/kokul22/dwm-titus-ubuntu/blob/main/LICENSE">License</a> <span>/</span> <a href="https://github.com/kokul22/dwm-titus-ubuntu/issues">Report an issue</a></p>
         </footer>
       </main>
     </div>
