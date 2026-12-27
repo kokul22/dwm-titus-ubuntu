@@ -31,12 +31,16 @@ exit 1
 SCRIPT
 chmod +x "$work/bin/pkg-config"
 
-cat >"$work/bin/rpm" <<'SCRIPT'
+cat >"$work/bin/dpkg-query" <<'SCRIPT'
 #!/bin/sh
-[ "$1" = -q ] || exit 2
-[ "$2" != "${DWM_TEST_MISSING_PACKAGE:-}" ]
+[ "$1" = -W ] || exit 2
+for package; do :; done
+[ "$package" != "${DWM_TEST_MISSING_PACKAGE:-}" ] || exit 1
+printf 'install ok installed'
 SCRIPT
-chmod +x "$work/bin/rpm"
+chmod +x "$work/bin/dpkg-query"
+# dpkg status is matched with grep, unlike the single-command rpm -q probe.
+ln -s "$(command -v grep)" "$work/bin/grep"
 
 env HOME="$work/home" PATH="$work/bin" "$BASH_BIN" "$HELPER" >"$work/ok"
 grep -Fqx "  required_failures=0" "$work/ok"
@@ -48,7 +52,7 @@ grep -Fq "degraded maim" "$work/ok"
 for cmd in tr cut; do
 	ln -s "$(command -v "$cmd")" "$work/bin/$cmd"
 done
-for package in gnome-keyring gnome-keyring-pam; do
+for package in gnome-keyring libpam-gnome-keyring; do
 	if env HOME="$work/home" PATH="$work/bin" DWM_TEST_MISSING_PACKAGE="$package" \
 		"$BASH_BIN" "$HELPER" --format health-tsv >"$work/keyring-fail"; then
 		echo "diagnostics passed despite missing $package" >&2
@@ -58,10 +62,10 @@ for package in gnome-keyring gnome-keyring-pam; do
 	grep -Fq $'install-dependencies\tOpen dependency installer' "$work/keyring-fail"
 done
 env HOME="$work/home" PATH="$work/bin" "$BASH_BIN" "$HELPER" --format health-tsv >"$work/keyring-ok"
-grep -Fq $'ok\tdependency-package-gnome-keyring-pam' "$work/keyring-ok"
+grep -Fq $'ok\tdependency-package-libpam-gnome-keyring' "$work/keyring-ok"
 
 # The command-line dependency checker must detect the same missing PAM package.
-for cmd in grep paste; do
+for cmd in paste; do
 	ln -s "$(command -v "$cmd")" "$work/bin/$cmd"
 done
 for cmd in xkbset quickshell picom feh xsettingsd bwrap dex amixer jq bluetoothctl blueman-applet xdg-open; do
@@ -73,12 +77,12 @@ printf '%s\n' 'MesloLGS Nerd Font' 'Noto Color Emoji'
 SCRIPT
 chmod +x "$work/bin/fc-list"
 env HOME="$work/home" PATH="$work/bin" "$BASH_BIN" "$ROOT_DIR/scripts/check-deps.sh" >"$work/check-ok"
-if env HOME="$work/home" PATH="$work/bin" DWM_TEST_MISSING_PACKAGE=gnome-keyring-pam \
+if env HOME="$work/home" PATH="$work/bin" DWM_TEST_MISSING_PACKAGE=libpam-gnome-keyring \
 	"$BASH_BIN" "$ROOT_DIR/scripts/check-deps.sh" >"$work/check-fail"; then
 	echo 'dependency checker passed despite missing keyring PAM' >&2
 	exit 1
 fi
-grep -Fq 'missing gnome-keyring-pam' "$work/check-fail"
+grep -Fq 'missing libpam-gnome-keyring' "$work/check-fail"
 grep -Fq '1 missing dependency/dependencies.' "$work/check-fail"
 
 rm -f "$work/bin/alacritty" "$work/bin/Xorg"

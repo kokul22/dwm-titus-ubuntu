@@ -11,12 +11,13 @@ core=$repo/config/quickshell/core
 shell=$repo/config/quickshell
 design_doc=$repo/docs/OMARCHY-UI-ADAPTATION.md
 
-qml_packages=$(bash -c '. "$1"; dwm_packages fedora qml-validation' sh \
+qml_packages=$(bash -c '. "$1"; dwm_packages ubuntu qml-validation' sh \
 	"$repo/scripts/dwm-packages.sh")
-[ "$(printf '%s\n' "$qml_packages" | wc -l)" -eq 3 ]
-printf '%s\n' "$qml_packages" | grep -Fx quickshell >/dev/null
+# Quickshell itself comes from the Debian archive or install-quickshell-ubuntu,
+# so validation only adds the QML tooling and the XSETTINGS daemon.
+[ "$(printf '%s\n' "$qml_packages" | wc -l)" -eq 2 ]
 printf '%s\n' "$qml_packages" | grep -Fx xsettingsd >/dev/null
-printf '%s\n' "$qml_packages" | grep -Fx qt6-qtdeclarative-devel >/dev/null
+printf '%s\n' "$qml_packages" | grep -Fx qt6-declarative-dev-tools >/dev/null
 
 for token in \
 	popupBackground popupBorder menuActionText menuHoverBackground \

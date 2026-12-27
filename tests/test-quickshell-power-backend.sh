@@ -147,7 +147,13 @@ chmod +x "$work/bin/light-locker"
 
 cat >"$work/bin/pgrep" <<'SH'
 #!/bin/sh
-if [ "${DWM_POWER_TEST_REAL_PGREP:-0}" = 1 ]; then exec /usr/bin/pgrep --pid "${DWM_POWER_TEST_LOCKER_PID:?}" "$@"; fi
+# Real matching restricted to the fixture locker. procps-ng 4.0.4 (Debian 13,
+# Ubuntu 26.04) has no --pid, so filter the real result instead.
+if [ "${DWM_POWER_TEST_REAL_PGREP:-0}" = 1 ]; then
+	matches=$(/usr/bin/pgrep "$@") || exit $?
+	printf '%s\n' "$matches" | grep -Fx "${DWM_POWER_TEST_LOCKER_PID:?}" || exit 1
+	exit 0
+fi
 case $* in
 *light-locker*) test -e "${DWM_POWER_TEST_STATE:?}/light-locker.running" ;;
 *) exit 1 ;;
@@ -157,7 +163,11 @@ chmod +x "$work/bin/pgrep"
 
 cat >"$work/bin/pkill" <<'SH'
 #!/bin/sh
-if [ "${DWM_POWER_TEST_REAL_PGREP:-0}" = 1 ]; then exec /usr/bin/pkill --pid "${DWM_POWER_TEST_LOCKER_PID:?}" "$@"; fi
+if [ "${DWM_POWER_TEST_REAL_PGREP:-0}" = 1 ]; then
+	matches=$(/usr/bin/pgrep "$@") || exit $?
+	printf '%s\n' "$matches" | grep -Fxq "${DWM_POWER_TEST_LOCKER_PID:?}" || exit 1
+	exec kill "$DWM_POWER_TEST_LOCKER_PID"
+fi
 case $* in
 *light-locker*)
 	if [ "${DWM_POWER_TEST_LOCKER_EXIT_DELAY:-0}" = 1 ]; then
@@ -763,14 +773,13 @@ if process_running "$hung_helper_pid" || process_running "$hung_monitor_pid" ||
 	exit 1
 fi
 
-source_packages=$(bash -c '. "$1"; dwm_packages fedora desktop' _ "$repo/scripts/dwm-packages.sh")
-printf '%s\n' "$source_packages" | grep -Fqx upower
-printf '%s\n' "$source_packages" | grep -Fqx power-profiles-daemon
-printf '%s\n' "$source_packages" | grep -Fqx dbus-tools
-for kickstart in "$repo/dwm-fedora.ks" "$repo/dwm-fedora-nvidia.ks"; do
-	grep -Fqx upower "$kickstart"
-	grep -Fqx power-profiles-daemon "$kickstart"
-	grep -Fqx dbus-tools "$kickstart"
+# Debian and Ubuntu install the UPower, power-profiles and D-Bus tooling the
+# power provider reads; busctl itself ships with systemd.
+for family in debian ubuntu; do
+	source_packages=$(bash -c '. "$1"; dwm_packages "$2" desktop' _ "$repo/scripts/dwm-packages.sh" "$family")
+	printf '%s\n' "$source_packages" | grep -Fqx upower
+	printf '%s\n' "$source_packages" | grep -Fqx power-profiles-daemon
+	printf '%s\n' "$source_packages" | grep -Fqx dbus-bin
 done
 
 printf 'Quickshell power backend: PASS\n'
