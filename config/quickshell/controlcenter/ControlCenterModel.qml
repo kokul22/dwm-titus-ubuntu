@@ -127,6 +127,8 @@ Scope {
 
     function openWidgets() {
         root.openPage("widgets", "", null);
+        // Re-read status so repaired permissions or external edits show up.
+        if (root.panelSettingsModel) root.panelSettingsModel.refresh();
     }
 
     function openActions() {
