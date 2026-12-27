@@ -53,7 +53,7 @@ cp "$repo/scripts/dwm-system-health" "$repo/scripts/dwm-diagnostics" \
 # Fail if the isolated health backend silently loses dependency diagnostics.
 HOME=$home XDG_CONFIG_HOME=$config_home XDG_DATA_HOME=$data_home XDG_RUNTIME_DIR=$runtime \
 	"$data_home/dwm-titus/scripts/dwm-system-health" scan-user >"$work/dependencies.tsv"
-for package in gnome-keyring gnome-keyring-pam; do
+for package in gnome-keyring libpam-gnome-keyring; do
 	grep -F "$(printf '\tdependency-package-%s\t' "$package")" "$work/dependencies.tsv" >/dev/null
 done
 
