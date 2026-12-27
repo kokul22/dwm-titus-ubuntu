@@ -252,8 +252,12 @@ Scope {
         for (const integration of root.integrations) {
             if (integration.state !== "available") return "partial";
         }
+        // No saved wallpaper (random pick at login or timed rotation) is a
+        // deliberate choice, not a half-applied one; only flag real failures.
+        const wallpaperRandom = root.wallpaperState === "partial"
+            && root.wallpaperPath.length === 0;
         if (root.wallpaperProviderState !== "available"
-                || root.wallpaperState !== "available") return "partial";
+                || (root.wallpaperState !== "available" && !wallpaperRandom)) return "partial";
         if (root.fontProviderState !== "available"
                 || root.fontState !== "available") return "partial";
         if (root.personalizationProviderState !== "available") return "partial";
