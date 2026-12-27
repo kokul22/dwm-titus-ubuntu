@@ -1051,12 +1051,10 @@ power_watch_sources() {
 		timeout --signal=TERM --kill-after=0.5 3 \
 			gsettings get apps.light-locker lock-after-screensaver >/dev/null 2>&1 &
 		power_settings_probe_pid=$!
-		power_settings_probe_identity=$(power_watch_capture_identity "$power_settings_probe_pid") || {
-			kill -TERM "$power_settings_probe_pid" 2>/dev/null || :
-			wait "$power_settings_probe_pid" 2>/dev/null || :
-			power_settings_probe_pid=
-			return 1
-		}
+		# A fast probe can exit (and turn into a zombie) before its identity is
+		# read; that is a finished probe, not a failed watcher start.
+		power_settings_probe_identity=$(power_watch_capture_identity "$power_settings_probe_pid") ||
+			power_settings_probe_identity=
 		wait "$power_settings_probe_pid" || power_settings_probe_status=$?
 		power_settings_probe_pid=
 		power_settings_probe_identity=
