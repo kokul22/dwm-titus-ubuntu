@@ -3644,8 +3644,8 @@ class MountMonitorTests(unittest.TestCase):
 #include <string.h>
 #include <fcntl.h>
 #include <unistd.h>
-FILE *fopen64(const char *path, const char *mode) {
-    FILE *(*original)(const char *, const char *) = dlsym(RTLD_NEXT, "fopen64");
+static FILE *paused_open(const char *symbol, const char *path, const char *mode) {
+    FILE *(*original)(const char *, const char *) = dlsym(RTLD_NEXT, symbol);
     FILE *result = original(path, mode);
     if (result && strstr(path, "/mountinfo") && strchr(mode, 'e')) {
         int fd = open(getenv("DWM_MOUNT_PARSE_MARKER"), O_WRONLY | O_CREAT, 0600);
@@ -3654,6 +3654,9 @@ FILE *fopen64(const char *path, const char *mode) {
     }
     return result;
 }
+/* Fedora's libmount resolves fopen64; Debian and Ubuntu builds call fopen. */
+FILE *fopen64(const char *path, const char *mode) { return paused_open("fopen64", path, mode); }
+FILE *fopen(const char *path, const char *mode) { return paused_open("fopen", path, mode); }
 """)
             subprocess.run(["cc", "-shared", "-fPIC", "-o", str(library), str(source), "-ldl"],
                            check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
