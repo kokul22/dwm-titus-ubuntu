@@ -606,6 +606,8 @@ status() {
 	fi
 	if command -v nwg-look >/dev/null 2>&1; then
 		delegate_record gtk nwg-look 'Open nwg-look for advanced GTK settings'
+	elif command -v lxappearance >/dev/null 2>&1; then
+		delegate_record gtk lxappearance 'Open LXAppearance for advanced GTK settings'
 	elif command -v gnome-tweaks >/dev/null 2>&1; then
 		delegate_record gtk gnome-tweaks 'Open GNOME Tweaks for advanced GTK settings'
 	else

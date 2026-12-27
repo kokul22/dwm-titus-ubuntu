@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# Default workstation self-heal for dwm-titus (Ubuntu and Debian families).
+#
+# Control Center -> Quick Actions -> Self-Heal runs this in a terminal when no
+# custom script is configured. It repairs file permissions that block the
+# settings helpers, then runs the System Health scan and offers each repair
+# the scan reports for a warning or error. Nothing privileged runs without a
+# visible prompt; system repairs use sudo or pkexec through dwm-system-health.
+#
+# Usage: dwm-self-heal [--yes]
+#   --yes  apply every offered repair without asking
+set -u
+
+assume_yes=false
+case ${1:-} in
+--yes | -y) assume_yes=true ;;
+'') ;;
+-h | --help)
+	sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+	exit 0
+	;;
+*)
+	printf 'usage: %s [--yes]\n' "${0##*/}" >&2
+	exit 2
+	;;
+esac
+
+script_dir=$(cd -- "$(dirname -- "$0")" && pwd)
+health=$script_dir/dwm-system-health
+[[ -x $health ]] || health=$(command -v dwm-system-health 2>/dev/null || true)
+
+confirm() {
+	local reply
+	[[ $assume_yes == true ]] && return 0
+	# The scan results occupy stdin, so answers come from the terminal.
+	{ : </dev/tty; } 2>/dev/null || return 1
+	printf '%s [Y/n] ' "$1"
+	read -r reply </dev/tty || return 1
+	[[ -z $reply || $reply == [Yy]* ]]
+}
+
+step() { printf '\n==> %s\n' "$*"; }
+
+failures=0
+repairs=0
+
+step "Repairing dwm-titus file permissions"
+# Ubuntu and some Debian setups log in with umask 002; the settings helpers
+# refuse group-writable state and fall back to defaults.
+uid=$(id -u)
+fixed=0
+for dir in \
+	"${XDG_CONFIG_HOME:-$HOME/.config}/dwm-titus" \
+	"${XDG_CONFIG_HOME:-$HOME/.config}/quickshell" \
+	"${XDG_DATA_HOME:-$HOME/.local/share}/dwm-titus" \
+	"${XDG_STATE_HOME:-$HOME/.local/state}/dwm-titus" \
+	"${XDG_CACHE_HOME:-$HOME/.cache}/dwm-titus"; do
+	[[ -d $dir && ! -L $dir ]] || continue
+	while IFS= read -r -d '' path; do
+		chmod go-w -- "$path" 2>/dev/null && fixed=$((fixed + 1))
+	done < <(find "$dir" -xdev -user "$uid" ! -type l -perm /022 -print0 2>/dev/null)
+done
+printf '    %s file(s) fixed\n' "$fixed"
+
+if [[ -z $health ]]; then
+	printf '\ndwm-system-health is not installed; skipping the health scan.\n' >&2
+	exit 1
+fi
+
+step "Scanning the session (System Health)"
+scan=$("$health" scan-user 2>/dev/null) || true
+if [[ -z $scan ]]; then
+	printf '    The health scan returned no results.\n' >&2
+	exit 1
+fi
+
+problems=0
+while IFS=$'\t' read -r kind _category status id title value detail repair_id repair_label scope; do
+	[[ $kind == check ]] || continue
+	[[ $status == warn || $status == error ]] || continue
+	problems=$((problems + 1))
+	printf '\n  [%s] %s: %s\n' "$status" "$title" "$value"
+	[[ -n $detail ]] && printf '        %s\n' "$detail"
+	if [[ -z $repair_id ]]; then
+		printf '        No automatic repair; see Control Center -> System Health.\n'
+		continue
+	fi
+	confirm "        ${repair_label:-Repair $id}?" || {
+		printf '        Skipped.\n'
+		continue
+	}
+	repairs=$((repairs + 1))
+	if [[ $scope == system ]]; then
+		"$health" repair-privileged "$repair_id" >/dev/null
+	else
+		"$health" repair-user "$repair_id" >/dev/null
+	fi
+	if (($? == 0)); then
+		printf '        Done.\n'
+	else
+		printf '        Repair failed.\n'
+		failures=$((failures + 1))
+	fi
+done <<<"$scan"
+
+step "Summary"
+if ((problems == 0)); then
+	printf '    No problems found.\n'
+else
+	printf '    %s problem(s) found, %s repair(s) run, %s failed.\n' "$problems" "$repairs" "$failures"
+fi
+((failures == 0))

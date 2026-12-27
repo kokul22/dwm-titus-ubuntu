@@ -1707,12 +1707,31 @@ toggle_compositor() {
 }
 
 restart_networkmanager() {
-	if command -v systemctl >/dev/null 2>&1; then
-		terminal_run "sudo systemctl restart NetworkManager"
-	else
+	if ! command -v systemctl >/dev/null 2>&1; then
 		printf 'systemctl is unavailable\n' >&2
 		return 1
 	fi
+	# Debian installs often have no sudo (or the user is not in the sudo
+	# group) and use a root password instead, so fall back to pkexec and su.
+	# shellcheck disable=SC2016 # Expanded by the terminal shell.
+	terminal_run '
+		if command -v sudo >/dev/null 2>&1 && sudo -v 2>/dev/null; then
+			sudo systemctl restart NetworkManager
+		elif command -v pkexec >/dev/null 2>&1; then
+			pkexec systemctl restart NetworkManager
+		else
+			su -c "systemctl restart NetworkManager" root
+		fi
+		status=$?
+		if [ "$status" -eq 0 ]; then
+			printf "\nNetworkManager restarted."
+		else
+			printf "\nNetworkManager restart failed (status %s)." "$status"
+		fi
+		printf " Press Enter to close..."
+		read -r _
+		exit "$status"
+	'
 }
 
 dependency_helper() {
@@ -1796,6 +1815,14 @@ self_heal() {
 	if [ -z "$self_heal_script" ]; then
 		self_heal_script=$(command -v dwm-self-heal 2>/dev/null || true)
 	fi
+	# Fall back to the bundled default repair script.
+	if [ -z "$self_heal_script" ]; then
+		for self_heal_candidate in "${0%/*}/dwm-self-heal" "$repo_dir/scripts/dwm-self-heal"; do
+			case $self_heal_candidate in
+			/*) [ -x "$self_heal_candidate" ] && self_heal_script=$self_heal_candidate && break ;;
+			esac
+		done
+	fi
 	case $self_heal_script in
 	/*) ;;
 	*)
@@ -1835,12 +1862,16 @@ open_wallpapers() {
 }
 
 gtk_settings() {
-	if command -v nwg-look >/dev/null 2>&1; then
-		launch_background nwg-look
-	else
-		printf 'nwg-look is unavailable\n' >&2
-		return 1
-	fi
+	# nwg-look is only packaged on Debian 13+ and Ubuntu 26.04+; older Ubuntu
+	# releases and other flavours fall back to the editor they ship.
+	for gtk_editor in nwg-look lxappearance gnome-tweaks xfce4-appearance-settings; do
+		if command -v "$gtk_editor" >/dev/null 2>&1; then
+			launch_background "$gtk_editor"
+			return 0
+		fi
+	done
+	printf 'No GTK settings editor found; install nwg-look or lxappearance\n' >&2
+	return 1
 }
 
 action() {

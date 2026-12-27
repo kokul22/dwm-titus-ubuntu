@@ -116,7 +116,8 @@ dwm_packages() {
 			arc-theme yaru-theme-gtk gnome-themes-extra numix-gtk-theme bluebird-gtk-theme
 		;;
 	ubuntu:theme-optional)
-		printf '%s\n' qt6ct qt5ct
+		# nwg-look exists on Debian 13+ and Ubuntu 26.04+; lxappearance everywhere.
+		printf '%s\n' qt6ct qt5ct nwg-look lxappearance
 		;;
 	ubuntu:fonts)
 		printf '%s\n' fonts-noto-color-emoji fonts-noto-mono fonts-noto-core

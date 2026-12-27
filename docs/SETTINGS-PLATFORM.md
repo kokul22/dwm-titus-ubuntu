@@ -31,8 +31,10 @@ remain visible. Install an executable `dwm-self-heal` on PATH, or put the absolu
 path of the existing script in
 `${XDG_CONFIG_HOME:-$HOME/.config}/dwm-titus/self-heal.path` (one path, no shell
 arguments). `DWM_SELF_HEAL_SCRIPT` can override that path for the shell session.
-The action reports an unavailable script without changing the system; it does
-not download a script or elevate the Quickshell process.
+Without either, it runs the bundled `dwm-self-heal`, which repairs
+group-writable dwm-titus config and state, runs the System Health scan, and
+offers each reported repair (system repairs prompt through sudo or pkexec).
+It never downloads a script or elevates the Quickshell process.
 
 ### Navigation and Search
 

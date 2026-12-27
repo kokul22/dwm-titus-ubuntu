@@ -446,7 +446,7 @@ if DWM_TEST_PATH="$work/no-nwg-look-bin" \
 	run_helper action gtk-settings 2>"$work/gtk-settings.err"; then
 	exit 1
 fi
-grep -Fqx 'nwg-look is unavailable' "$work/gtk-settings.err"
+grep -Fqx 'No GTK settings editor found; install nwg-look or lxappearance' "$work/gtk-settings.err"
 
 : >"$work/actions.log"
 run_helper action reload-wallpaper >"$work/reload-wallpaper.out"
