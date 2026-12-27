@@ -305,7 +305,38 @@ configured_light_locker_running() {
 	# Commas separate procps environment alternatives; no DISPLAY is no evidence.
 	case ${DISPLAY:-} in '' | *,*) return 1 ;; esac
 	command -v pgrep >/dev/null 2>&1 || return 1
-	run_bounded 3 pgrep -u "$(id -u)" -x "$(power_locker_process)" --env "DISPLAY=$DISPLAY" >/dev/null 2>&1
+	if pgrep_env_supported; then
+		run_bounded 3 pgrep -u "$(id -u)" -x "$(power_locker_process)" --env "DISPLAY=$DISPLAY" >/dev/null 2>&1
+	else
+		[ -n "$(power_locker_display_pids)" ]
+	fi
+}
+
+# procps-ng only gained pgrep/pkill --env in 4.0.5; Debian 13 and Ubuntu
+# 25.04-26.04 ship 4.0.4, which rejects the option with a usage error (2).
+pgrep_env_supported() {
+	if [ -z "${pgrep_env_support:-}" ]; then
+		pgrep_env_status=0
+		run_bounded 3 pgrep --env DWM_PGREP_PROBE=1 -x dwm-pgrep-probe >/dev/null 2>&1 ||
+			pgrep_env_status=$?
+		if [ "$pgrep_env_status" = 2 ]; then
+			pgrep_env_support=0
+		else
+			pgrep_env_support=1
+		fi
+	fi
+	[ "$pgrep_env_support" = 1 ]
+}
+
+# Locker PIDs owned by this user whose environment carries this DISPLAY.
+power_locker_display_pids() {
+	for power_pid in $(run_bounded 3 pgrep -u "$(id -u)" -x "$(power_locker_process)" 2>/dev/null); do
+		[ -r "/proc/$power_pid/environ" ] || continue
+		if tr '\000' '\n' <"/proc/$power_pid/environ" 2>/dev/null |
+			grep -Fqx "DISPLAY=$DISPLAY"; then
+			printf '%s\n' "$power_pid"
+		fi
+	done
 }
 
 start_configured_light_locker() {
@@ -339,7 +370,13 @@ stop_configured_light_locker() {
 	command -v pkill >/dev/null 2>&1 || return 0
 
 	if configured_light_locker_running; then
-		run_bounded 3 pkill -u "$(id -u)" -x "$(power_locker_process)" --env "DISPLAY=$DISPLAY" || return 1
+		if pgrep_env_supported; then
+			run_bounded 3 pkill -u "$(id -u)" -x "$(power_locker_process)" --env "DISPLAY=$DISPLAY" || return 1
+		else
+			power_locker_pids=$(power_locker_display_pids)
+			# shellcheck disable=SC2086 # PID list is intentionally split.
+			[ -z "$power_locker_pids" ] || kill $power_locker_pids 2>/dev/null || return 1
+		fi
 		power_attempt=0
 		while [ "$power_attempt" -lt 40 ]; do
 			if ! configured_light_locker_running; then
