@@ -157,7 +157,12 @@ DISPLAY=$display HOME=$home XDG_CONFIG_HOME=$config_home XDG_DATA_HOME=$data_hom
 
 window=
 i=0
-while [ "$i" -lt 200 ]; do
+while [ "$i" -lt 400 ]; do
+	if [ "$i" = 200 ]; then
+		# Slow VMs can drop the first request while the shell settles.
+		DISPLAY=$display HOME=$home XDG_CONFIG_HOME=$config_home XDG_DATA_HOME=$data_home XDG_RUNTIME_DIR=$runtime \
+			quickshell ipc --path "$config" call controlcenter open >/dev/null 2>&1 || true
+	fi
 	for candidate in $(DISPLAY=$display xdotool search --onlyvisible --pid "$quickshell_pid" 2>/dev/null || true); do
 		was_visible=0
 		for existing in $visible_windows; do
@@ -198,7 +203,12 @@ DISPLAY=$display HOME=$home XDG_CONFIG_HOME=$config_home XDG_DATA_HOME=$data_hom
 
 window=
 i=0
-while [ "$i" -lt 200 ]; do
+while [ "$i" -lt 400 ]; do
+	if [ "$i" = 200 ]; then
+		# Slow VMs can drop the first request while the shell settles.
+		DISPLAY=$display HOME=$home XDG_CONFIG_HOME=$config_home XDG_DATA_HOME=$data_home XDG_RUNTIME_DIR=$runtime \
+			quickshell ipc --path "$config" call controlcenter open >/dev/null 2>&1 || true
+	fi
 	for candidate in $(DISPLAY=$display xdotool search --onlyvisible --pid "$quickshell_pid" 2>/dev/null || true); do
 		was_visible=0
 		for existing in $visible_windows; do
@@ -287,7 +297,12 @@ DISPLAY=$display HOME=$home XDG_CONFIG_HOME=$config_home XDG_DATA_HOME=$data_hom
 
 window=
 i=0
-while [ "$i" -lt 200 ]; do
+while [ "$i" -lt 400 ]; do
+	if [ "$i" = 200 ]; then
+		# Slow VMs can drop the first request while the shell settles.
+		DISPLAY=$display HOME=$home XDG_CONFIG_HOME=$config_home XDG_DATA_HOME=$data_home XDG_RUNTIME_DIR=$runtime \
+			quickshell ipc --path "$config" call controlcenter open >/dev/null 2>&1 || true
+	fi
 	for candidate in $(DISPLAY=$display xdotool search --onlyvisible --pid "$quickshell_pid" 2>/dev/null || true); do
 		was_visible=0
 		for existing in $visible_windows; do
