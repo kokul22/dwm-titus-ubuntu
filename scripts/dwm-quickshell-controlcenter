@@ -275,8 +275,14 @@ write_power_config() {
 # (xss-lock plus i3lock), which reads the same apps.light-locker settings.
 power_locker_backend() {
 	case ${DWM_LOCK_BACKEND:-} in
-	light-locker) printf 'light-locker\n'; return ;;
-	i3lock) printf 'xss\n'; return ;;
+	light-locker)
+		printf 'light-locker\n'
+		return
+		;;
+	i3lock)
+		printf 'xss\n'
+		return
+		;;
 	esac
 	case ${XDG_SEAT_PATH:-} in
 	/org/freedesktop/DisplayManager/*) printf 'light-locker\n' ;;

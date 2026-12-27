@@ -596,6 +596,7 @@ configure_quickshell_picom_opacity() {
 	fi
 	if sudo grep -Eq "$tooltip_match" "$config"; then
 		tmp="$(mktemp)"
+		# shellcheck disable=SC2024 # sudo only reads the root-owned config; the user owns $tmp
 		if sudo sed -E "s/${tooltip_match}/\\1 \&\& name != 'quickshell'\\2/" "$config" >"$tmp" && [[ -s $tmp ]]; then
 			[[ -f $backup ]] || sudo install -o root -g root -m 0644 "$config" "$backup"
 			sudo install -o root -g root -m 0644 "$tmp" "$config"
@@ -646,6 +647,7 @@ release_picom_sample_backend() {
 	sudo grep -Eq "$sample_backend" "$config" || return 0
 	sudo grep -Fq "name != 'quickshell'" "$config" || return 0
 	tmp="$(mktemp)"
+	# shellcheck disable=SC2024 # sudo only reads the root-owned config; the user owns $tmp
 	if sudo sed -E "s/${sample_backend}/# backend = \"glx\"  # dwm-titus: chosen per renderer by dwm-settings-picom/" \
 		"$config" >"$tmp" && [[ -s $tmp ]]; then
 		[[ -f ${config}.dwm-titus.bak ]] || sudo install -o root -g root -m 0644 "$config" "${config}.dwm-titus.bak"

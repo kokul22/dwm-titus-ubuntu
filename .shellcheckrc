@@ -1,0 +1,7 @@
+# Repository-wide ShellCheck policy (picked up by `make check-shell`).
+# SC2015: `test && action || fallback` guard chains are used deliberately, and
+#         every fallback (continue, true, :, cleanup) is correct even if the
+#         action fails.
+# SC2317: functions reached through traps, case dispatch tables or test stubs
+#         are reported as unreachable by ShellCheck 0.9+ (Debian 13, Ubuntu 26.04).
+disable=SC2015,SC2317

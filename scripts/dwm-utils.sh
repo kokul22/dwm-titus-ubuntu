@@ -18,6 +18,7 @@ fi
 if [[ -r $OS_RELEASE_FILE ]]; then
 	# shellcheck disable=SC1090
 	source "$OS_RELEASE_FILE"
+	# shellcheck disable=SC2034 # read by scripts that source this library
 	DISTRO_ID="${ID:-unknown}"
 	DISTRO_NAME="${PRETTY_NAME:-${NAME:-Unknown Linux}}"
 fi

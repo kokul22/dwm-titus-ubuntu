@@ -90,12 +90,9 @@ while IFS=$'\t' read -r kind _category status id title value detail repair_id re
 		continue
 	}
 	repairs=$((repairs + 1))
-	if [[ $scope == system ]]; then
-		"$health" repair-privileged "$repair_id" >/dev/null
-	else
-		"$health" repair-user "$repair_id" >/dev/null
-	fi
-	if (($? == 0)); then
+	repair_mode=repair-user
+	[[ $scope == system ]] && repair_mode=repair-privileged
+	if "$health" "$repair_mode" "$repair_id" >/dev/null; then
 		printf '        Done.\n'
 	else
 		printf '        Repair failed.\n'

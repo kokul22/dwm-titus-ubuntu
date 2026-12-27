@@ -51,7 +51,10 @@ ensure_gtk_csd_overrides() {
 	if [ -f "$gtk_css" ]; then
 		awk -v b="$GTK_CSD_BEGIN" -v e="$GTK_CSD_END" \
 			'$0 == b { skip = 1; next } $0 == e { skip = 0; next } !skip' \
-			"$gtk_css" >"$gtk_tmp" 2>/dev/null || { rm -f "$gtk_tmp"; return 0; }
+			"$gtk_css" >"$gtk_tmp" 2>/dev/null || {
+			rm -f "$gtk_tmp"
+			return 0
+		}
 	fi
 	gtk_csd_block >>"$gtk_tmp"
 	if [ -f "$gtk_css" ] && cmp -s "$gtk_tmp" "$gtk_css"; then

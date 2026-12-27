@@ -183,17 +183,31 @@ class DesktopUpdate(unittest.TestCase):
             self.assertTrue(privileged.supported_terminal_installed(1000))
 
     def test_install_packages_passes_skip_unavailable(self):
-        with patch.object(privileged.subprocess, "run", side_effect=[SimpleNamespace(returncode=1), SimpleNamespace(returncode=0)]) as dnf_run:
-            privileged.install_packages(["alacritty"], interactive=True, skip_unavailable=True)
-            dnf_run.assert_called_with(["/usr/bin/dnf", "install", "--skip-unavailable", "--", "alacritty"],
-                                       check=True, env={"PATH": "/usr/bin:/bin", "HOME": "/root", "LANG": "C.UTF-8"},
-                                       stdin=None, cwd="/", timeout=1800)
+        apt_env = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "HOME": "/root", "LANG": "C.UTF-8"}
+        with patch.object(privileged, "dpkg_installed", return_value=False), \
+                patch.object(privileged, "apt_candidate_available", side_effect=lambda name: name == "alacritty"), \
+                patch.object(privileged.subprocess, "run", return_value=SimpleNamespace(returncode=0)) as apt_run:
+            privileged.install_packages(["alacritty", "not-in-archive"], interactive=True, skip_unavailable=True)
+        self.assertEqual(apt_run.call_args_list[0].args[0], ["/usr/bin/apt-get", "update"])
+        apt_run.assert_called_with(["/usr/bin/apt-get", "install", "--", "alacritty"], check=True, env=apt_env,
+                                   stdin=None, cwd="/", timeout=1800)
+
+    def test_install_packages_noninteractive_is_explicit(self):
+        with patch.object(privileged, "dpkg_installed", return_value=False), \
+                patch.object(privileged.subprocess, "run", return_value=SimpleNamespace(returncode=0)) as apt_run:
+            privileged.install_packages(["alacritty"])
+        command = apt_run.call_args.args[0]
+        self.assertEqual(command, ["/usr/bin/apt-get", "install", "-y", "--", "alacritty"])
+        self.assertEqual(apt_run.call_args.kwargs["env"]["DEBIAN_FRONTEND"], "noninteractive")
+        self.assertIs(apt_run.call_args.kwargs["stdin"], privileged.subprocess.DEVNULL)
 
     def test_shared_provider_policy_detection(self):
-        policy = "example-package\tvirtual-provider\t-\n"
-        with patch.object(privileged.subprocess, "run", side_effect=[SimpleNamespace(stdout=policy), SimpleNamespace(returncode=0)]) as probe:
+        policy = "example-package\tvirtual-provider\t-\nother-package\tother-capability\tother-cmd\n"
+        with patch.object(privileged.subprocess, "run", return_value=SimpleNamespace(stdout=policy)) as probe, \
+                patch.object(privileged.shutil, "which", return_value=None), \
+                patch.object(privileged, "dpkg_installed", side_effect=lambda name: name == "virtual-provider"):
             self.assertEqual(privileged.installed_provider_packages(Path("/trusted/map")), {"example-package"})
-            self.assertEqual(probe.call_args.args[0], ["/usr/bin/rpm", "-q", "--whatprovides", "virtual-provider"])
+        self.assertEqual(probe.call_args.args[0], ["/usr/bin/bash", "/trusted/map", "ubuntu", "provider-policy"])
 
     def test_mutating_start_rejects_contended_lock(self):
         with update.locked(self.state), patch.object(sys, "argv", ["dwm-desktop-update", "start", "a" * 40]), self.assertRaisesRegex(RuntimeError, "Desktop operation is busy"):
@@ -227,6 +241,7 @@ class DesktopUpdate(unittest.TestCase):
                 patch.object(privileged.sys.stdin, "isatty", return_value=True), \
                 patch.object(privileged, "supported_terminal_installed", return_value=False), \
                 patch.object(privileged, "installed_provider_packages", return_value={"power-profiles-daemon"}), \
+                patch.object(privileged.shutil, "which", return_value=None), \
                 patch.object(privileged, "install_packages", side_effect=mock_install):
             privileged.perform(["repair-dependencies", generation], 1000)
 
@@ -235,7 +250,7 @@ class DesktopUpdate(unittest.TestCase):
         self.assertTrue(req_interactive)
         self.assertFalse(req_skip)
         self.assertIn("alacritty", req_pkgs)
-        self.assertIn("quickshell", req_pkgs)
+        self.assertIn("qt6-svg-plugins", req_pkgs)
         self.assertNotIn("power-profiles-daemon", req_pkgs)
         self.assertNotIn("maim", req_pkgs)
 
@@ -243,7 +258,7 @@ class DesktopUpdate(unittest.TestCase):
         self.assertTrue(opt_interactive)
         self.assertTrue(opt_skip)
         self.assertIn("maim", opt_pkgs)
-        self.assertNotIn("quickshell", opt_pkgs)
+        self.assertIn("quickshell", opt_pkgs)  # binary missing: Debian archive, or Ubuntu build hint
         self.assertNotIn("power-profiles-daemon", opt_pkgs)
 
 
@@ -255,6 +270,7 @@ class DesktopUpdate(unittest.TestCase):
                 patch.object(privileged.sys.stdin, "isatty", return_value=True), \
                 patch.object(privileged, "supported_terminal_installed", return_value=True), \
                 patch.object(privileged, "installed_provider_packages", return_value=set()), \
+                patch.object(privileged.shutil, "which", return_value="/usr/bin/quickshell"), \
                 patch.object(privileged, "install_packages", side_effect=mock_install):
             privileged.perform(["repair-dependencies", generation], 1000)
 
@@ -263,7 +279,7 @@ class DesktopUpdate(unittest.TestCase):
         self.assertTrue(req_interactive)
         self.assertFalse(req_skip)
         self.assertNotIn("alacritty", req_pkgs)
-        self.assertIn("quickshell", req_pkgs)
+        self.assertIn("qt6-svg-plugins", req_pkgs)
         self.assertIn("power-profiles-daemon", req_pkgs)
         self.assertNotIn("maim", req_pkgs)
 
@@ -282,13 +298,13 @@ class DesktopUpdate(unittest.TestCase):
                 patch.object(privileged.sys.stdin, "isatty", return_value=True), \
                 patch.object(privileged, "supported_terminal_installed", return_value=True), \
                 patch.object(privileged, "installed_provider_packages", return_value=set()), \
-                patch.object(privileged, "installed_provider_packages", return_value={"xorg-x11-server-Xorg"}), \
+                patch.object(privileged, "installed_provider_packages", return_value={"xserver-xorg"}), \
                 patch.object(privileged, "install_packages", side_effect=mock_install):
             privileged.perform(["repair-dependencies", generation], 1000)
 
         self.assertEqual(len(calls), 2)
         req_pkgs, _, _ = calls[0]
-        self.assertNotIn("xorg-x11-server-Xorg", req_pkgs)
+        self.assertNotIn("xserver-xorg", req_pkgs)
 
         # Case 4: No X server installed
         calls.clear()
@@ -304,7 +320,7 @@ class DesktopUpdate(unittest.TestCase):
 
         self.assertEqual(len(calls), 2)
         req_pkgs, _, _ = calls[0]
-        self.assertIn("xorg-x11-server-Xorg", req_pkgs)
+        self.assertIn("xserver-xorg", req_pkgs)
 
 
         # Caller-selected custom terminal must not force terminal-primary
@@ -1198,7 +1214,8 @@ class DesktopUpdate(unittest.TestCase):
                 privileged.validate_candidate(candidate, self.manifest)
 
     def test_package_plan_rejects_flags_urls_and_capability_expressions(self):
-        for packages in (["-y"], ["https://example.test/a.rpm"], ["local.rpm"], ["name >= 1"], ["x", "x"], "gcc", [1]):
+        for packages in (["-y"], ["https://example.test/a.deb"], ["local.deb"], ["./local.deb"], ["name >= 1"],
+                         ["name=1.0"], ["x", "x"], "gcc", [1]):
             with self.subTest(packages=packages), self.assertRaises(RuntimeError):
                 privileged.validate_packages(packages)
 

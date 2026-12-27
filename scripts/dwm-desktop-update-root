@@ -574,7 +574,8 @@ def perform(args, uid):
                 if fingerprint(mapping) != manifest["files"].get(str(mapping)):
                     fail("Installed package map changed; update or restore the managed helper first")
                 provider_packages = installed_provider_packages(mapping)
-                required_profiles = ["required", "source-update", "desktop", "system-management", "theme", "fonts"]
+                required_profiles = ["required", "source-update", "desktop", "system-management", "theme", "fonts",
+                                     "quickshell-runtime"]
                 if "keep-terminal" not in args[2:] and not supported_terminal_installed(uid):
                     required_profiles.append("terminal-primary")
                 required_packages = []
@@ -595,6 +596,10 @@ def perform(args, uid):
                                             cwd="/", timeout=10)
                     optional_packages.extend(result.stdout.splitlines())
                 optional_packages = [pkg for pkg in optional_packages if pkg not in provider_packages]
+                # Debian packages Quickshell; Ubuntu builds it with install-quickshell-ubuntu.
+                # Offering it as optional repairs Debian and reports it unavailable on Ubuntu.
+                if not shutil.which("quickshell", path="/usr/local/bin:/usr/bin:/bin"):
+                    optional_packages.append("quickshell")
 
                 required_set = set(required_packages)
                 optional_packages = [pkg for pkg in optional_packages if pkg not in required_set]
@@ -606,6 +611,10 @@ def perform(args, uid):
                     install_packages(sorted(required_set), interactive=True, skip_unavailable=False)
                 if optional_packages:
                     install_packages(sorted(set(optional_packages)), interactive=True, skip_unavailable=True)
+                if ("quickshell" in optional_packages
+                        and not shutil.which("quickshell", path="/usr/local/bin:/usr/bin:/bin")):
+                    print("Quickshell is not packaged for this release. Rerun ./install.sh from the "
+                          "dwm-titus checkout to build it (scripts/install-quickshell-ubuntu).", flush=True)
 
 
             else:
