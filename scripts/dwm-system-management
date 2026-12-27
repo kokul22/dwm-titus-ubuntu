@@ -7888,11 +7888,21 @@ class PackageKitBackend:
             if type(pid) is not int or not 0 < pid <= 2_147_483_647:
                 raise ValueError
             installed = os.stat("/usr/libexec/packagekitd", follow_symlinks=False)
-            running = os.stat(f"/proc/{pid}/exe")
+            try:
+                running = os.stat(f"/proc/{pid}/exe")
+            except PermissionError:
+                # Ubuntu's procfs denies /proc/<root pid>/exe to session users,
+                # which made this check fail on every stock install. Prove the
+                # same thing without elevation: a root packagekitd process that
+                # was started after the installed binary last changed can only
+                # be running that binary.
+                running = None
+                if not self._daemon_started_after(pid, installed):
+                    raise ValueError
             if any(not stat.S_ISREG(item.st_mode) or item.st_uid != 0 or item.st_mode & 0o022
-                   for item in (installed, running)):
+                   for item in (installed, running) if item is not None):
                 raise ValueError
-            if (installed.st_dev, installed.st_ino) != (running.st_dev, running.st_ino):
+            if running is not None and (installed.st_dev, installed.st_ino) != (running.st_dev, running.st_ino):
                 raise ValueError
             if bus_identity("GetNameOwner", PACKAGEKIT_NAME) != owner:
                 raise ValueError
@@ -7900,6 +7910,26 @@ class PackageKitBackend:
             # Some procfs policies deny this read to session clients.
             # Do not elevate or guess that a same-version daemon was restarted.
             raise SnapshotFailure("unsupported", "Cannot verify the running PackageKit security backport; update PackageKit with apt (sudo apt update && sudo apt upgrade), then reboot and reload Settings", "unsupported") from error
+
+    @staticmethod
+    def _daemon_started_after(pid: int, installed: os.stat_result) -> bool:
+        """True when root-owned packagekitd <pid> exec'd after the binary's last change."""
+        with open(f"/proc/{pid}/status", encoding="ascii") as handle:
+            uids = next((line.split()[1:] for line in handle if line.startswith("Uid:")), [])
+        if not uids or any(uid != "0" for uid in uids):
+            return False
+        with open(f"/proc/{pid}/cmdline", "rb") as handle:
+            argv0 = handle.read(4096).split(b"\0", 1)[0]
+        if argv0 not in (b"/usr/libexec/packagekitd", b"packagekitd"):
+            return False
+        with open(f"/proc/{pid}/stat", encoding="ascii") as handle:
+            fields = handle.read(4096).rpartition(")")[2].split()
+        start_ticks = int(fields[19])  # field 22 (starttime), after pid and comm
+        with open("/proc/stat", encoding="ascii") as handle:
+            boot = next(int(line.split()[1]) for line in handle if line.startswith("btime "))
+        started = boot + start_ticks / os.sysconf("SC_CLK_TCK")
+        # One second of slack covers btime's whole-second resolution.
+        return started > installed.st_ctime + 1
 
     def create_mutation(self) -> str:
         """Create and configure an empty transaction, without invoking package work."""

@@ -9665,17 +9665,21 @@ class PackageKitSafetyTests(unittest.TestCase):
     def test_backport_requires_running_executable_identity_and_stable_bus_owner(self):
         regular = stat.S_IFREG | 0o755
         installed = types.SimpleNamespace(st_mode=regular, st_uid=0, st_dev=1, st_ino=2)
-        for running, final_owner, accepted in (
-            (installed, ":1.8", True),
-            (types.SimpleNamespace(st_mode=regular, st_uid=0, st_dev=1, st_ino=1), ":1.8", False),
-            (types.SimpleNamespace(st_mode=regular, st_uid=1000, st_dev=1, st_ino=2), ":1.8", False),
-            (types.SimpleNamespace(st_mode=stat.S_IFREG | 0o775, st_uid=0, st_dev=1, st_ino=2), ":1.8", False),
-            (types.SimpleNamespace(st_mode=stat.S_IFREG | 0o757, st_uid=0, st_dev=1, st_ino=2), ":1.8", False),
-            (PermissionError("procfs denied"), ":1.8", False),
-            (installed, ":1.9", False),
+        for running, final_owner, accepted, started_after in (
+            (installed, ":1.8", True, False),
+            (types.SimpleNamespace(st_mode=regular, st_uid=0, st_dev=1, st_ino=1), ":1.8", False, True),
+            (types.SimpleNamespace(st_mode=regular, st_uid=1000, st_dev=1, st_ino=2), ":1.8", False, True),
+            (types.SimpleNamespace(st_mode=stat.S_IFREG | 0o775, st_uid=0, st_dev=1, st_ino=2), ":1.8", False, True),
+            (types.SimpleNamespace(st_mode=stat.S_IFREG | 0o757, st_uid=0, st_dev=1, st_ino=2), ":1.8", False, True),
+            # Ubuntu procfs denies /proc/<root pid>/exe: fall back to start-time proof.
+            (PermissionError("procfs denied"), ":1.8", False, False),
+            (PermissionError("procfs denied"), ":1.8", True, True),
+            (PermissionError("procfs denied"), ":1.9", False, True),
+            (installed, ":1.9", False, False),
         ):
-            with self.subTest(running=running, final_owner=final_owner):
+            with self.subTest(running=running, final_owner=final_owner, started_after=started_after):
                 backend = provider.PackageKitBackend.__new__(provider.PackageKitBackend)
+                backend._daemon_started_after = mock.Mock(return_value=started_after)
                 backend.GLib = types.SimpleNamespace(Variant=lambda signature, values: values, Error=RuntimeError)
                 backend.Gio = types.SimpleNamespace(DBusCallFlags=types.SimpleNamespace(NONE=0))
                 replies = [types.SimpleNamespace(unpack=lambda: (":1.8",)),
