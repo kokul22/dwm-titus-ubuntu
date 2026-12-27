@@ -5,7 +5,8 @@ repo=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 screen_geometry=${DWM_SETTINGS_TEST_SCREEN_GEOMETRY:-1280x800x24}
 expected_window_width=${DWM_SETTINGS_EXPECTED_WINDOW_WIDTH:-${screen_geometry%%x*}}
 screen_dimensions=${screen_geometry#*x}
-expected_window_height=${DWM_SETTINGS_EXPECTED_WINDOW_HEIGHT:-${screen_dimensions%%x*}}
+# Settings tiles in dwm's work area, which excludes the 30px panel strut.
+expected_window_height=${DWM_SETTINGS_EXPECTED_WINDOW_HEIGHT:-$((${screen_dimensions%%x*} - 30))}
 
 for command_name in Xvfb dbus-monitor dbus-run-session glib-compile-schemas \
 	gsettings inotifywait python3 quickshell xdotool xinput xkbset xprop pgrep getconf; do
@@ -1631,9 +1632,9 @@ done
 
 DISPLAY=$display xdotool windowactivate --sync "$window"
 
-# These offsets target the first "displays" section entry below the shared
-# large-surface header and search field.
-DISPLAY=$display xdotool mousemove "$((x + 120))" "$((y + 210))" click 1
+# These offsets target the first "displays" entry in the compact split rail,
+# just below the one-line header (rail rows are 30px plus 2px spacing).
+DISPLAY=$display xdotool mousemove "$((x + 120))" "$((y + 50))" click 1
 section=$(DISPLAY=$display HOME=$home XDG_CONFIG_HOME=$config_home XDG_DATA_HOME=$data_home \
 	XDG_RUNTIME_DIR=$runtime quickshell ipc --path "$config" call settings currentSection)
 [ "$section" = displays ]
@@ -3753,12 +3754,21 @@ sleep "$idle_sample_seconds"
 after=$(awk '{ print $14 + $15 }' "/proc/$quickshell_pid/stat")
 cpu_percent=$(awk -v delta="$((after - before))" -v ticks="$clock_ticks" \
 	-v seconds="$idle_sample_seconds" 'BEGIN { printf "%.3f", (delta * 100) / (ticks * seconds) }')
-awk -v cpu="$cpu_percent" 'BEGIN { exit !(cpu < 10.0) }'
+if ! awk -v cpu="$cpu_percent" 'BEGIN { exit !(cpu < 10.0) }'; then
+	printf 'Closed-shell CPU %s%% is not below 10%%\n' "$cpu_percent" >&2
+	exit 1
+fi
 
 if [ "$cpu_sample_seconds" -gt 0 ]; then
 	cpu_delta=$(awk -v baseline="$baseline_cpu_percent" -v after="$cpu_percent" \
-		'BEGIN { delta = after - baseline; if (delta < 0) delta = -delta; printf "%.3f", delta }')
-	awk -v delta="$cpu_delta" 'BEGIN { exit !(delta <= 0.5) }'
+		'BEGIN { printf "%.3f", after - baseline }')
+	# Only an increase means a leaked power subscription; a baseline sampled
+	# while startup work was still settling may be higher than the closed idle.
+	if ! awk -v delta="$cpu_delta" 'BEGIN { exit !(delta <= 0.5) }'; then
+		printf 'Power lifecycle CPU baseline %s%%, after %s%%: delta %s exceeds 0.5 points\n' \
+			"$baseline_cpu_percent" "$cpu_percent" "$cpu_delta" >&2
+		exit 1
+	fi
 	printf 'Power lifecycle CPU baseline %s%%, after %s%%, delta %s points\n' \
 		"$baseline_cpu_percent" "$cpu_percent" "$cpu_delta"
 fi
