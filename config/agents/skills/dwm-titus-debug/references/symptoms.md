@@ -36,7 +36,7 @@ GDM or LightDM session on Ubuntu; confirm them on the target system.
 
 ## Reporting upstream
 
-Bugs in dwm-titus itself go to https://github.com/ChrisTitusTech/dwm-titus/issues
+Bugs in dwm-titus itself go to https://github.com/kokul22/dwm-titus-ubuntu/issues (upstream dwm/Quickshell design issues: https://github.com/ChrisTitusTech/dwm-titus/issues)
 with `dwm-diagnostics` output, the relevant log lines, the Ubuntu version, and
 whether the install is a git checkout (`git -C <checkout> rev-parse HEAD`). A
 screenshot or the exact error text helps. Read that repository's
