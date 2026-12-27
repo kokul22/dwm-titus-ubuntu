@@ -688,6 +688,9 @@ check-lightdm-config:
 check-ubuntu-packages:
 	tests/test-package-provider-policy.sh
 
+check-debian-platform:
+	@$(call run_managed_test,tests/test-debian-support.sh)
+
 check-install: check-install-manifest
 
 check-install-manifest: all
@@ -706,6 +709,7 @@ check-install-manifest: all
 	{ \
 		printf '%s\n' \
 			pre-existing \
+			etc/dwm-titus/source \
 			usr/bin/dwm \
 			usr/libexec/dwm-titus/dwm-settings-display-root \
 			usr/libexec/dwm-titus/dwm-desktop-update-root \
@@ -881,6 +885,7 @@ check: check-picom check-install-picom-backend check-picom-xvfb
 	$(MAKE) check-screenshot
 	$(MAKE) check-release-helper
 	$(MAKE) check-ubuntu-packages
+	$(MAKE) check-debian-platform
 	$(MAKE) check-install
 	$(MAKE) check-install-preservation
 	$(MAKE) check-test-runner
@@ -893,7 +898,7 @@ check: check-picom check-install-picom-backend check-picom-xvfb
 	check-test-runner \
 	check-test-runner-podman \
 	check-update-center-settings \
-	check-display-profile check-display-setup check-ubuntu-packages check-format check-install \
+	check-display-profile check-display-setup check-ubuntu-packages check-debian-platform check-format check-install \
 	check-gearlever-install check-herdr-install check-install-manifest check-install-preservation check-lock \
 	check-timesync check-session-guards check-session-migration check-screenshot check-release-helper check-shell check-webapp-launch check-diagnostics check-status check-system-health check-system-management check-quickshell-system-management check-settings \
 	check-quickshell-launcher check-quickshell-controls check-quickshell-audio check-quickshell-controlcenter check-quickshell-power check-quickshell-power-backend check-quickshell-power-model check-quickshell-session-actions check-quickshell-defaults-model check-quickshell-agent-settings check-quickshell-appearance-model check-quickshell-design-system check-quickshell-large-surfaces check-quickshell-large-surfaces-xvfb check-quickshell-panel-menus check-quickshell-panel-settings check-quickshell-command-menu check-quickshell-notifications check-quickshell-tray check-quickshell-health-xvfb check-quickshell-settings-xvfb check-quickshell-settings-responsiveness-xvfb check-quickshell-network check-quickshell-connectivity check-quickshell-qml check-lightdm-config check-terminal check-xvfb-runtime check-keyboard-layout install install-system install-user \

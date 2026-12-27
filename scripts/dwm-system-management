@@ -9316,6 +9316,18 @@ def update_command(action_id: str, generation: str | None = None) -> int:
         return 1
 
 
+def glib_unix_signal_add(GLib, GLibUnix, priority, signum, handler):
+    """Attach a GLib Unix signal source across PyGObject releases.
+
+    PyGObject 3.52+ exposes GLibUnix.signal_add; Debian 13 ships 3.50, whose
+    GLibUnix namespace lacks it and only offers the GLib.unix_signal_add alias.
+    """
+    add = getattr(GLibUnix, "signal_add", None)
+    if add is None:
+        add = GLib.unix_signal_add
+    return add(priority, signum, handler)
+
+
 class UpdateEventMonitor:
     """Read-only manager signals, with bounded setup and no transaction calls."""
 
@@ -9470,7 +9482,7 @@ class UpdateEventMonitor:
             self.deadline = time.monotonic() + 10
             self.deadline_source = self.GLib.timeout_add(10000, timeout)
             for signum in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
-                self.sources.append(self.GLibUnix.signal_add(self.GLib.PRIORITY_DEFAULT, signum, terminate))
+                self.sources.append(glib_unix_signal_add(self.GLib, self.GLibUnix, self.GLib.PRIORITY_DEFAULT, signum, terminate))
             self.Gio.bus_get(self.Gio.BusType.SYSTEM, self.cancellable, self.connected, None)
             self.loop.run()
         finally:
@@ -10058,7 +10070,7 @@ class UnitEventMonitor(AuthenticatedEventMonitor):
             self.deadline = time.monotonic() + 10
             self.deadline_source = self.GLib.timeout_add(10000, expired)
             for signum in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
-                self.sources.append(self.GLibUnix.signal_add(self.GLib.PRIORITY_DEFAULT, signum, terminate))
+                self.sources.append(glib_unix_signal_add(self.GLib, self.GLibUnix, self.GLib.PRIORITY_DEFAULT, signum, terminate))
             address = self.Gio.dbus_address_get_for_bus_sync(self.Gio.BusType.SYSTEM, self.cancellable)
             if self.setting_up():
                 self.connecting = True

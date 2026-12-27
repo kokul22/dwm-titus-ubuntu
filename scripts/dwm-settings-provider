@@ -31,6 +31,7 @@ platform_family() {
 
 	case "$id" in
 	ubuntu | linuxmint | pop | zorin | elementary | neon | tuxedo) printf '%s\n' ubuntu ;;
+	debian | kali | parrot | devuan | mx | raspbian) printf '%s\n' debian ;;
 	*) printf '%s\n' unknown ;;
 	esac
 }

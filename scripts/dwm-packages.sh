@@ -54,7 +54,8 @@ dwm_packages() {
 		dwm_packages "$family" build
 		printf '%s\n' python3 dbus-daemon util-linux procps \
 			xvfb xdotool x11-utils x11-xserver-utils xsettingsd \
-			jq inotify-tools gawk fonts-noto-core x11-xkb-utils xinput
+			jq inotify-tools gawk fonts-noto-core x11-xkb-utils xinput \
+			python3-gi gir1.2-gtk-3.0 gir1.2-gtk-4.0
 		;;
 	ubuntu:media)
 		printf '%s\n' celluloid mpv sxiv python3 desktop-file-utils

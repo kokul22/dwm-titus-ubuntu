@@ -6,7 +6,10 @@ import runpy
 import sys
 
 os.environ["DBUS_SYSTEM_BUS_ADDRESS"] = os.environ["DBUS_SESSION_BUS_ADDRESS"]
-from gi.repository import Gio, GLib, GLibUnix
+import gi
+
+gi.require_version("GLibUnix", "2.0")
+from gi.repository import Gio, GLib, GLibUnix  # noqa: E402
 
 provider = runpy.run_path(sys.argv[1], run_name="regional_setup_fixture")
 accounts = len(sys.argv) == 3 and sys.argv[2] == "accounts"

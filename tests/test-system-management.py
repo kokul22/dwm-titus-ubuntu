@@ -241,6 +241,21 @@ def rows(lines, kind):
     return [line.split("\t") for line in lines if line.startswith(f"{kind}\t")]
 
 
+class GLibUnixSignalCompatibilityTests(unittest.TestCase):
+    def test_prefers_glibunix_signal_add(self):
+        glib, unix = mock.Mock(), mock.Mock()
+        unix.signal_add.return_value = 7
+        self.assertEqual(provider.glib_unix_signal_add(glib, unix, 0, 15, print), 7)
+        unix.signal_add.assert_called_once_with(0, 15, print)
+        glib.unix_signal_add.assert_not_called()
+
+    def test_falls_back_to_glib_alias_on_pygobject_350(self):
+        glib, unix = mock.Mock(), types.SimpleNamespace()
+        glib.unix_signal_add.return_value = 9
+        self.assertEqual(provider.glib_unix_signal_add(glib, unix, 0, 2, print), 9)
+        glib.unix_signal_add.assert_called_once_with(0, 2, print)
+
+
 class LocalInformationTests(unittest.TestCase):
     FILES = {
         "/etc/os-release": b'NAME=ignored\nPRETTY_NAME="Fedora Linux 44 (Fixture)"\nVERSION_ID=44\n',

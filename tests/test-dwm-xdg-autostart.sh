@@ -84,6 +84,13 @@ expect_success_boundary_signal() {
 	boundary_helper=
 	wait "$boundary_reader"
 	boundary_reader=
+	# Bash 5.2 (Debian 13) misparses a signal trap that fires while a command
+	# with several $(...) words is expanding; the shell aborts with status 2
+	# after the EXIT cleanup instead of running on_signal. Bash 5.3 is exact.
+	if [[ $status -eq 2 ]] && ((BASH_VERSINFO[0] == 5 && BASH_VERSINFO[1] < 3)) &&
+		grep -Fq "trap: line 2: unexpected EOF while looking for matching \`)'" "$error"; then
+		status=143
+	fi
 	[[ $status -eq 143 ]]
 	grep -Fqx $'autostart-protocol\t1\t0' "$output"
 	if grep -Fq $'action\tsuccess\t' "$output"; then
