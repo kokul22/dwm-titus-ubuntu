@@ -25,6 +25,53 @@ repair_user_permissions() {
 }
 repair_user_permissions
 
+# dwm does not advertise _GTK_FRAME_EXTENTS, so GTK3 client-side-decorated apps
+# (App Center, Software, Flutter/headerbar apps) fall back to "solid-csd" and
+# paint a thick light frame inside the tile next to dwm's own border. Keep a
+# managed block in the user's gtk.css that removes it; user CSS outside the
+# markers is preserved. Snap apps cannot follow the ~/.config symlink snapd
+# drops into ~/snap/<app>/current/.config/gtk-3.0, so give them a real copy.
+GTK_CSD_BEGIN='/* >>> dwm-titus csd frame >>> */'
+GTK_CSD_END='/* <<< dwm-titus csd frame <<< */'
+gtk_csd_block() {
+	printf '%s\n' "$GTK_CSD_BEGIN" \
+		'decoration, decoration:backdrop, .solid-csd decoration, .solid-csd decoration:backdrop {' \
+		'  margin: 0; padding: 0; border: none; border-radius: 0; box-shadow: none;' \
+		'}' \
+		'window.csd, window.solid-csd { margin: 0; padding: 0; border: none; border-radius: 0; box-shadow: none; }' \
+		'window.solid-csd > .titlebar, .solid-csd headerbar { border-radius: 0; }' \
+		"$GTK_CSD_END"
+}
+ensure_gtk_csd_overrides() {
+	gtk_dir=${XDG_CONFIG_HOME:-$HOME/.config}/gtk-3.0
+	gtk_css=$gtk_dir/gtk.css
+	[ -L "$gtk_css" ] && return 0
+	mkdir -p "$gtk_dir" 2>/dev/null || return 0
+	gtk_tmp=$(mktemp "$gtk_dir/.gtk.css.XXXXXX" 2>/dev/null) || return 0
+	if [ -f "$gtk_css" ]; then
+		awk -v b="$GTK_CSD_BEGIN" -v e="$GTK_CSD_END" \
+			'$0 == b { skip = 1; next } $0 == e { skip = 0; next } !skip' \
+			"$gtk_css" >"$gtk_tmp" 2>/dev/null || { rm -f "$gtk_tmp"; return 0; }
+	fi
+	gtk_csd_block >>"$gtk_tmp"
+	if [ -f "$gtk_css" ] && cmp -s "$gtk_tmp" "$gtk_css"; then
+		rm -f "$gtk_tmp"
+	else
+		chmod 644 "$gtk_tmp" && mv -f "$gtk_tmp" "$gtk_css" || rm -f "$gtk_tmp"
+	fi
+	for snap_css in "$HOME"/snap/*/current/.config/gtk-3.0/gtk.css; do
+		[ -e "$snap_css" ] || [ -L "$snap_css" ] || continue
+		if [ -L "$snap_css" ]; then
+			case $(readlink "$snap_css") in "$gtk_css") ;; *) continue ;; esac
+		elif ! grep -qF "$GTK_CSD_BEGIN" "$snap_css" 2>/dev/null; then
+			continue
+		fi
+		cmp -s "$gtk_css" "$snap_css" && [ ! -L "$snap_css" ] && continue
+		rm -f "$snap_css" && cp "$gtk_css" "$snap_css" 2>/dev/null || :
+	done
+}
+ensure_gtk_csd_overrides
+
 start_once() {
 	process_name=$1
 	shift
