@@ -968,6 +968,9 @@ Scope {
         command: Commands.settingsProviderCommand("watch-notifications", [])
         running: false
         stdout: SplitParser { onRead: notificationOwnerSettleTimer.restart() }
+        // The notification server may claim its bus name between capability
+        // discovery and the monitor subscribing; recheck once the watch starts.
+        onRunningChanged: if (running) notificationOwnerSettleTimer.restart()
     }
 
     Process {
