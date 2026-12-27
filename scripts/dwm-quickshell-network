@@ -47,7 +47,7 @@ run_parent_bound() {
 	watchdog_pid=$!
 
 	status=0
-	wait "$child_pid" || status=$?
+	wait "$child_pid" 2>/dev/null || status=$?
 	kill -TERM "$watchdog_pid" 2>/dev/null || :
 	wait "$watchdog_pid" 2>/dev/null || :
 	trap - EXIT HUP INT TERM
@@ -401,7 +401,9 @@ hidden_activate() {
 	) <"$work_dir/events" &
 	watcher_pid=$!
 	status=0
-	wait "$activation_pid" || status=$?
+	# dash (Debian/Ubuntu /bin/sh) prints "Terminated" for a job killed by a
+	# signal; keep that notice out of the user-facing error text.
+	wait "$activation_pid" 2>/dev/null || status=$?
 	activation_pid=
 	kill -TERM "$monitor_pid" "$watcher_pid" 2>/dev/null || :
 	wait "$monitor_pid" "$watcher_pid" 2>/dev/null || :
