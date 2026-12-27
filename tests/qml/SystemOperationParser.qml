@@ -78,8 +78,8 @@ ShellRoot {
                 root.operation("cancel-requested", action) + root.operation("succeeded", action));
             root.check(!root.parse(canceled, 0), action + " cannot claim a cancellation request with cancelable=no");
             for (const state of ["pending", "running"]) {
-                const native = root.fixture("succeeded", action);
-                root.check(!root.parse(native.replace("\t" + state + "\tunknown\tno",
+                const nativeFixture = root.fixture("succeeded", action);
+                root.check(!root.parse(nativeFixture.replace("\t" + state + "\tunknown\tno",
                     "\t" + state + "\tunknown\tyes"), 0), action + " cannot advertise cancellation in " + state);
             }
         }
