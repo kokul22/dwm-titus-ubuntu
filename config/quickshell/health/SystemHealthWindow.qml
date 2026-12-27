@@ -12,7 +12,10 @@ FloatingWindow {
 
     title: "dwm system health"
     visible: healthModel.visible
-    fullscreen: true
+    // A sized floating window, not fullscreen: dwm raises fullscreen clients
+    // above everything, which hid the polkit prompt for the privileged scan.
+    implicitWidth: Math.round(Math.min(screen ? screen.width * 0.9 : Theme.scaledSize(1280), Theme.scaledSize(1280)))
+    implicitHeight: Math.round(Math.min(screen ? screen.height * 0.85 : Theme.scaledSize(860), Theme.scaledSize(860)))
     color: Theme.transparent
 
     function stateColor(status) {

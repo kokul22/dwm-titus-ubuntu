@@ -837,6 +837,18 @@ trusted_system_helper() {
 	return 1
 }
 
+# Run pkexec so that cancelling the caller (closing System Health) also ends
+# the pending authorization: an orphaned pkexec keeps its polkit dialog open.
+run_pkexec_cancellable() {
+	local pkexec_pid status=0
+	"$@" &
+	pkexec_pid=$!
+	trap 'kill -TERM "$pkexec_pid" 2>/dev/null || true; wait "$pkexec_pid" 2>/dev/null || true; trap - TERM INT HUP; exit 143' TERM INT HUP
+	wait "$pkexec_pid" || status=$?
+	trap - TERM INT HUP
+	return "$status"
+}
+
 scan_privileged() {
 	local helper sudo_command pkexec_command
 
@@ -853,7 +865,7 @@ scan_privileged() {
 		return 1
 	fi
 	if helper=$(trusted_system_helper); then
-		"$pkexec_command" "$helper" scan-system
+		run_pkexec_cancellable "$pkexec_command" "$helper" scan-system
 		return
 	fi
 	emit_meta overview restricted scan-system "Privileged scan" "No trusted installed helper" "Run make && sudo make install-system, then refresh to request polkit authorization"
@@ -1031,7 +1043,7 @@ repair_privileged() {
 		return 1
 	}
 	if helper=$(trusted_system_helper); then
-		"$pkexec_command" "$helper" repair-system "$action"
+		run_pkexec_cancellable "$pkexec_command" "$helper" repair-system "$action"
 	else
 		printf 'no trusted installed health helper found\n' >&2
 		return 1
