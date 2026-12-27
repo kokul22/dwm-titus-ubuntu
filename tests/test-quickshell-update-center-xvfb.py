@@ -319,21 +319,21 @@ if missing:
 
 
 class RuntimeDirectory(tempfile.TemporaryDirectory):
-    """Private XDG runtime that releases a session-activated document portal.
+    """Private XDG runtime that releases session-activated FUSE mounts.
 
-    Debian/Ubuntu desktops ship xdg-desktop-portal, which the private session
-    bus may activate; its FUSE mount at $XDG_RUNTIME_DIR/doc outlives the test
-    until the bus exits and would make the directory impossible to remove.
+    Debian/Ubuntu desktops ship xdg-desktop-portal and gvfs, which the private
+    session bus may activate; their FUSE mounts at $XDG_RUNTIME_DIR/doc and
+    $XDG_RUNTIME_DIR/gvfs outlive the test until the bus exits and would make
+    the directory impossible to remove.
     """
 
     def cleanup(self):
-        doc = os.path.join(self.name, "doc")
-        if os.path.ismount(doc):
-            for tool in ("fusermount3", "fusermount"):
-                if shutil.which(tool):
-                    subprocess.run([tool, "-u", "-z", doc], check=False,
-                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                    break
+        tool = shutil.which("fusermount3") or shutil.which("fusermount")
+        for name in ("doc", "gvfs"):
+            mount = os.path.join(self.name, name)
+            if tool and os.path.ismount(mount):
+                subprocess.run([tool, "-u", "-z", mount], check=False,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         super().cleanup()
 
 
