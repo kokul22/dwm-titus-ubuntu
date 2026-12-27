@@ -98,7 +98,7 @@ for mutation_function in startPreview applyTheme resetTheme; do
 done
 grep -Fq 'Theme.applyAppearanceColors(colors, darkMode)' "$model"
 grep -Fq 'watchChanges: true' "$model"
-test "$(grep -Fc 'watchChanges: true' "$model")" -eq 7
+test "$(grep -Fc 'watchChanges: true' "$model")" -eq 8
 grep -Fq 'model: root.integrationWatchPaths' "$model"
 grep -Fq 'Commands.settingsAppearanceCommand("inventory", [])' "$model"
 if grep -Fq 'Commands.checkedCommand(Commands.settingsAppearanceCommand("inventory", []))' \
@@ -408,7 +408,7 @@ fi
 
 grep -Fq 'Preview for 30 seconds' "$pane"
 grep -Fq 'Preview wallpaper for 30 seconds' "$pane"
-grep -Fq 'label: "Configured wallpaper"' "$pane"
+grep -Fq 'label: rotating ? "Current wallpaper" : "Configured wallpaper"' "$pane"
 grep -Fq 'label: "Wallpaper apply and preview unavailable"' "$pane"
 grep -Fq 'root.appearanceModel.wallpaperResetReady ? "Reset available" : "Protected"' "$pane"
 grep -Fq 'readonly property bool wallpaperControlsBusy: root.appearanceBusy' "$pane"

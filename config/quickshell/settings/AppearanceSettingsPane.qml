@@ -140,6 +140,15 @@ Flickable {
                 return;
             }
         }
+        // Nothing saved yet: start on the wallpaper that is on screen right now
+        // instead of an arbitrary first file.
+        const showing = root.appearanceModel.wallpaperCycleLastPath;
+        for (const candidate of root.appearanceModel.wallpaperCandidates) {
+            if (candidate.token === showing) {
+                root.selectedWallpaperPath = showing;
+                return;
+            }
+        }
         if (root.appearanceModel.wallpaperCandidates.length > 0)
             root.selectedWallpaperPath = root.appearanceModel.wallpaperCandidates[0].token;
         else root.selectedWallpaperPath = "";
@@ -750,12 +759,22 @@ Flickable {
         SectionLabel { label: "Wallpaper" }
 
         StatusCard {
-            label: "Configured wallpaper"
-            statusState: root.appearanceModel.wallpaperState
-            value: root.appearanceModel.wallpaperFit
-            detail: root.appearanceModel.wallpaperDetail
-                + (root.appearanceModel.wallpaperPath.length > 0
-                    ? " / " + root.appearanceModel.wallpaperPath : "")
+            readonly property bool rotating: root.appearanceModel.wallpaperPath.length === 0
+                && root.appearanceModel.wallpaperCycleEnabled
+            readonly property string showingName: root.appearanceModel.wallpaperCycleLastPath.split("/").pop()
+            label: rotating ? "Current wallpaper" : "Configured wallpaper"
+            statusState: rotating ? "available" : root.appearanceModel.wallpaperState
+            value: rotating ? "Rotating" : root.appearanceModel.wallpaperFit
+            detail: rotating
+                ? (showingName.length > 0 ? "Showing " + showingName + " / " : "")
+                    + "random pick every " + root.formatCycleInterval(
+                        root.appearanceModel.wallpaperCycleIntervalSeconds)
+                    + ". Pick an image below and Apply to keep one wallpaper."
+                : root.appearanceModel.wallpaperPath.length > 0
+                    ? root.appearanceModel.wallpaperDetail + " / "
+                        + root.appearanceModel.wallpaperPath.split("/").pop()
+                    : "No fixed wallpaper saved; a random image is picked at login."
+                        + " Pick an image below and Apply to keep one wallpaper."
         }
 
         StatusCard {
@@ -849,24 +868,158 @@ Flickable {
             wrapMode: Text.WordWrap
         }
 
-        Flow {
+        Rectangle {
+            id: wallpaperGallery
+            readonly property int tileWidth: Theme.scaledSize(150)
+            readonly property int tileHeight: Theme.scaledSize(84)
+            readonly property int labelHeight: Theme.scaledSize(22)
+            readonly property int cellHeight: tileHeight + labelHeight + Theme.spacingSm
+            visible: root.appearanceModel.wallpaperCandidates.length > 0
             Layout.fillWidth: true
-            spacing: Theme.spacingSm
+            Layout.preferredHeight: Math.min(wallpaperGrid.implicitHeight,
+                (cellHeight + Theme.spacingSm) * 3.4) + Theme.spacingSm * 2
+            color: "transparent"
+            border.color: Theme.controlNormalBorder
+            border.width: Theme.controlBorderWidth
+            radius: Theme.controlRadius
+            clip: true
 
-            Repeater {
-                model: root.appearanceModel.wallpaperCandidates
-                delegate: ShellButton {
-                    id: wallpaperButton
-                    required property var modelData
-                    label: wallpaperButton.modelData.label
-                        + (wallpaperButton.modelData.token === root.selectedWallpaperPath
-                            ? " / Selected" : "")
-                        + (wallpaperButton.modelData.token === root.appearanceModel.wallpaperPath
-                            ? " / Saved" : "")
-                    enabled: !root.wallpaperControlsBusy
-                    onActivated: root.selectedWallpaperPath = wallpaperButton.modelData.token
+            Flickable {
+                id: wallpaperFlick
+                anchors.fill: parent
+                anchors.margins: Theme.spacingSm
+                contentWidth: width
+                contentHeight: wallpaperGrid.implicitHeight
+                boundsBehavior: Flickable.StopAtBounds
+                clip: true
+                Controls.ScrollBar.vertical: Controls.ScrollBar {
+                    policy: wallpaperFlick.contentHeight > wallpaperFlick.height
+                        ? Controls.ScrollBar.AlwaysOn : Controls.ScrollBar.AlwaysOff
+                }
+
+                Flow {
+                    id: wallpaperGrid
+                    width: wallpaperFlick.width - Theme.scaledSize(12)
+                    spacing: Theme.spacingSm
+
+                    Repeater {
+                        model: root.appearanceModel.wallpaperCandidates
+                        delegate: Rectangle {
+                            id: wallpaperTile
+                            required property var modelData
+                            readonly property bool selected: modelData.token === root.selectedWallpaperPath
+                            readonly property bool saved: modelData.token === root.appearanceModel.wallpaperPath
+                            readonly property bool showing: modelData.token
+                                === root.appearanceModel.wallpaperCycleLastPath
+                            readonly property bool hovered: tileMouse.containsMouse
+                            width: wallpaperGallery.tileWidth
+                            height: wallpaperGallery.tileHeight + wallpaperGallery.labelHeight
+                            radius: Theme.controlRadius
+                            color: selected ? Theme.controlSelectedFill
+                                : hovered ? Theme.controlHoverFill : Theme.controlNormalFill
+                            border.color: activeFocus ? Theme.controlFocusBorder
+                                : selected ? Theme.controlSelectedBorder
+                                : hovered ? Theme.controlHoverBorder : Theme.controlNormalBorder
+                            border.width: selected || activeFocus
+                                ? Theme.controlFocusBorderWidth : Theme.controlBorderWidth
+                            opacity: enabled ? 1 : 0.5
+                            enabled: !root.wallpaperControlsBusy
+                            activeFocusOnTab: enabled
+                            Accessible.role: Accessible.Button
+                            Accessible.name: modelData.label + (selected ? ", selected" : "")
+                                + (saved ? ", saved" : "") + (showing ? ", on screen" : "")
+                            Accessible.onPressAction: root.selectedWallpaperPath = modelData.token
+                            Keys.onReturnPressed: root.selectedWallpaperPath = modelData.token
+                            Keys.onSpacePressed: root.selectedWallpaperPath = modelData.token
+
+                            Image {
+                                id: thumb
+                                x: Theme.scaledSize(3)
+                                y: Theme.scaledSize(3)
+                                width: parent.width - Theme.scaledSize(6)
+                                height: wallpaperGallery.tileHeight - Theme.scaledSize(3)
+                                source: wallpaperTile.modelData.token.startsWith("/")
+                                    ? "file://" + wallpaperTile.modelData.token : wallpaperTile.modelData.token
+                                sourceSize.width: Theme.scaledSize(300)
+                                asynchronous: true
+                                cache: true
+                                fillMode: Image.PreserveAspectCrop
+                                smooth: true
+                                clip: true
+                            }
+
+                            Rectangle {
+                                anchors.fill: thumb
+                                visible: thumb.status !== Image.Ready
+                                color: Theme.controlDisabledFill
+                                UiText {
+                                    anchors.centerIn: parent
+                                    visible: thumb.status === Image.Error
+                                    // e.g. WebP data saved with a .jpg name: Qt picks the
+                                    // decoder by extension, but the wallpaper setter still works.
+                                    text: "No preview"
+                                    color: Theme.menuMutedText
+                                    font.pixelSize: Theme.fontCaptionSize
+                                }
+                            }
+
+                            Rectangle {
+                                visible: wallpaperTile.saved || wallpaperTile.showing
+                                anchors.top: thumb.top
+                                anchors.right: thumb.right
+                                anchors.margins: Theme.scaledSize(4)
+                                width: badgeText.implicitWidth + Theme.scaledSize(10)
+                                height: badgeText.implicitHeight + Theme.scaledSize(4)
+                                radius: height / 2
+                                color: Theme.accent
+                                UiText {
+                                    id: badgeText
+                                    anchors.centerIn: parent
+                                    text: wallpaperTile.saved ? "Saved" : "On screen"
+                                    color: Theme.accentText
+                                    font.pixelSize: Theme.fontCaptionSize
+                                    font.bold: true
+                                }
+                            }
+
+                            UiText {
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                anchors.leftMargin: Theme.scaledSize(6)
+                                anchors.rightMargin: Theme.scaledSize(6)
+                                height: wallpaperGallery.labelHeight
+                                verticalAlignment: Text.AlignVCenter
+                                text: wallpaperTile.modelData.label
+                                color: wallpaperTile.selected ? Theme.controlSelectedText : Theme.controlNormalText
+                                font.pixelSize: Theme.fontCaptionSize
+                                elide: Text.ElideMiddle
+                            }
+
+                            MouseArea {
+                                id: tileMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    wallpaperTile.forceActiveFocus();
+                                    root.selectedWallpaperPath = wallpaperTile.modelData.token;
+                                }
+                            }
+                        }
+                    }
                 }
             }
+        }
+
+        UiText {
+            Layout.fillWidth: true
+            visible: root.appearanceModel.wallpaperCandidates.length > 0
+            text: root.appearanceModel.wallpaperCandidates.length + " images in ~/Pictures/backgrounds"
+                + (root.selectedWallpaperPath.length > 0
+                    ? " / selected: " + root.selectedWallpaperPath.split("/").pop() : "")
+            color: Theme.menuMutedText
+            elide: Text.ElideRight
         }
 
         SectionLabel { label: "Fit mode" }

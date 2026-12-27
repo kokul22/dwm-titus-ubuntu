@@ -2361,6 +2361,16 @@ Scope {
         onFileChanged: reload()
     }
 
+    // The rotation timer rewrites this file each time it changes the wallpaper,
+    // so watching it keeps "currently showing" in Settings in sync.
+    FileView {
+        path: root.stateHome + "/dwm-titus/appearance/wallpaper-cycle.last"
+        watchChanges: true
+        printErrors: false
+        onLoaded: root.refreshWallpaperCycle()
+        onFileChanged: reload()
+    }
+
     Process {
         id: wallpaperCycleStatusProcess
         command: Commands.checkedCommand(Commands.settingsWallpaperCycleCommand("status", []))
