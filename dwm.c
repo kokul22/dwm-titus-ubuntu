@@ -5606,7 +5606,12 @@ unmanagealtbar(Window w)
 	m->by = 0;
 	m->bh = 0;
 	updatebarpos(m);
-	arrange(m);
+	/* Quickshell reloads briefly map a second panel window that takes over
+	 * barwin and is then destroyed while the original panel stays mapped.
+	 * Rescan so the surviving panel keeps its reserved space instead of
+	 * windows expanding to the full monitor height. */
+	scanaltbars();
+	arrange(NULL);
 	updateclientlist();
 }
 
@@ -5786,6 +5791,13 @@ updatealtbar(Monitor *m, Window win, XWindowAttributes *wa)
 	if (!m || !wa)
 		return 0;
 	if (wa->override_redirect)
+		return 0;
+	/* Only a window spanning (almost) the whole monitor width reserves bar
+	 * space. Quickshell also maps small windows with its class, such as the
+	 * "configuration reloaded" toast and 1x1 placeholders while reloading.
+	 * Adopting one as the bar reserved its height, then dropped the reserved
+	 * space entirely when it closed, so tiled windows covered the panel. */
+	if (wa->width <= wa->height || wa->width * 10 < m->mw * 9)
 		return 0;
 
 	newtopbar = wa->y < m->my + m->mh / 2;
