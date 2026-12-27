@@ -181,12 +181,22 @@ elif action == 'set':
         argument = "fixture; touch SHOULD_NOT_EXIST"
         terminal_process = subprocess.Popen(json.loads(ipc("terminal", argument)),
             env={**env, "PATH": str(terminal_bin) + ":" + env["PATH"]},
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=0)
         processes.append(terminal_process)
-        assert select.select([terminal_process.stdout], [], [], 5)[0]
-        assert terminal_process.stdout.readline().strip() == "helper error: " + argument
+        # Read the raw pipe: a buffered readline() can swallow the prompt that
+        # communicate() would then never see when both arrive together.
+        output = b""
+        deadline = time.monotonic() + 5
+        while b"Press Enter" not in output and time.monotonic() < deadline:
+            if select.select([terminal_process.stdout], [], [], 0.1)[0]:
+                chunk = os.read(terminal_process.stdout.fileno(), 4096)
+                if not chunk:
+                    break
+                output += chunk
+        output = output.decode()
+        assert output.splitlines()[0].strip() == "helper error: " + argument, output
         assert terminal_process.poll() is None, "Error terminal closed before acknowledgement"
-        output = terminal_process.communicate("\n", timeout=5)[0]
+        output += terminal_process.communicate(b"\n", timeout=5)[0].decode()
         assert terminal_process.returncode == 7 and "Press Enter" in output
         assert not (repo / "SHOULD_NOT_EXIST").exists()
         print("Agent error terminal: visible error, argv integrity, exit status PASS")
