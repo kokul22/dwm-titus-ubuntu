@@ -12,6 +12,8 @@ FloatingWindow {
 
     title: "dwm notification history"
     visible: notificationModel.historyVisible
+    // dwm close (titlebar, Super+Q) destroys the X window; keep the model in sync.
+    onClosed: root.notificationModel.closeHistory()
     implicitWidth: 560
     implicitHeight: 600
     color: Theme.transparent

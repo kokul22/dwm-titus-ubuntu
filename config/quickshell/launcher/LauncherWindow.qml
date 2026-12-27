@@ -12,6 +12,8 @@ FloatingWindow {
 
     title: "dwm launcher"
     visible: launcherModel.visible
+    // dwm close (titlebar, Super+Q) destroys the X window; keep the model in sync.
+    onClosed: root.launcherModel.close()
     screen: launcherModel.targetScreen
     implicitWidth: 820
     implicitHeight: 600

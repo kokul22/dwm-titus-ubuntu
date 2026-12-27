@@ -12,6 +12,8 @@ FloatingWindow {
 
     title: "dwm clipboard"
     visible: clipboardModel.visible
+    // dwm close (titlebar, Super+Q) destroys the X window; keep the model in sync.
+    onClosed: root.clipboardModel.close()
     screen: clipboardModel.targetScreen
     implicitWidth: 720
     implicitHeight: 600

@@ -13,6 +13,8 @@ FloatingWindow {
 
     title: "dwm menu"
     visible: commandMenuModel.visible
+    // dwm close (titlebar, Super+Q) destroys the X window; keep the model in sync.
+    onClosed: root.commandMenuModel.close()
     screen: commandMenuModel.targetScreen
     implicitWidth: 720
     implicitHeight: 600

@@ -13,6 +13,8 @@ FloatingWindow {
     title: "dwm window overview"
     screen: root.model.targetScreen
     visible: root.model.visible
+    // dwm close (titlebar, Super+Q) destroys the X window; keep the model in sync.
+    onClosed: root.model.close()
     fullscreen: true
     color: Theme.bg
     onVisibleChanged: if (visible) Qt.callLater(function() { search.forceActiveFocus(); })

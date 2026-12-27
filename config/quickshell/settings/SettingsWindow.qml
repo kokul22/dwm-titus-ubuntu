@@ -27,6 +27,8 @@ FloatingWindow {
 
     title: "dwm settings"
     visible: settingsModel.visible
+    // dwm close (titlebar, Super+Q) destroys the X window; keep the model in sync.
+    onClosed: if (root.settingsModel.visible) root.settingsModel.close()
     screen: settingsModel.targetScreen
     implicitWidth: Theme.scaledSize(920)
     implicitHeight: Theme.scaledSize(640)

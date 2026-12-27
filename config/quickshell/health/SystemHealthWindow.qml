@@ -26,6 +26,10 @@ FloatingWindow {
         return Theme.accent;
     }
 
+    // Closing through dwm (titlebar close, Super+Q) destroys the X window;
+    // reset the model too, otherwise the next open is a no-op.
+    onClosed: root.healthModel.close()
+
     onVisibleChanged: {
         if (visible) {
             Qt.callLater(content.forceActiveFocus);

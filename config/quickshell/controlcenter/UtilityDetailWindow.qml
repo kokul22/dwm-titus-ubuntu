@@ -11,6 +11,8 @@ FloatingWindow {
     required property var controlCenterModel
 
     visible: controlCenterModel.utilityVisible
+    // dwm close (titlebar, Super+Q) destroys the X window; keep the model in sync.
+    onClosed: root.controlCenterModel.closeUtility()
     screen: controlCenterModel.utilityScreen
     implicitWidth: 680
     implicitHeight: 500
