@@ -8,6 +8,23 @@
 # by the shell, compositor and settings helpers must start out 0644/0755.
 umask 022
 
+# Repair config and state that an earlier umask 002 left group/other-writable;
+# the panel, accessibility and settings helpers otherwise fall back to defaults.
+repair_user_permissions() {
+	repair_uid=$(id -u) || return 0
+	for repair_dir in \
+		"${XDG_CONFIG_HOME:-$HOME/.config}/dwm-titus" \
+		"${XDG_CONFIG_HOME:-$HOME/.config}/quickshell" \
+		"${XDG_DATA_HOME:-$HOME/.local/share}/dwm-titus" \
+		"${XDG_STATE_HOME:-$HOME/.local/state}/dwm-titus" \
+		"${XDG_CACHE_HOME:-$HOME/.cache}/dwm-titus"; do
+		[ -d "$repair_dir" ] && [ ! -L "$repair_dir" ] || continue
+		find "$repair_dir" -xdev -user "$repair_uid" ! -type l -perm /022 \
+			-exec chmod go-w -- {} + 2>/dev/null || :
+	done
+}
+repair_user_permissions
+
 start_once() {
 	process_name=$1
 	shift

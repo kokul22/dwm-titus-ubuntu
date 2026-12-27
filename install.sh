@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Ubuntu logins default to umask 002. The session helpers refuse
+# group-writable config and state, so install everything as 0644/0755.
+umask 022
+
 REPO_DIR="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=scripts/dwm-utils.sh
 # shellcheck disable=SC1091
