@@ -70,7 +70,8 @@ with tempfile.TemporaryDirectory() as name:
             patch.object(client, "open_terminal") as launch:
         client.watch()
         launch.assert_called_once_with()
-        assert seen == ["Update your new Fedora desktop?"]
+        assert seen == [f"Update your new {client.distro_name()} desktop?"], seen
+        assert "Fedora" not in seen[0]
         complete.touch()
         client.watch()
         launch.assert_called_once_with()

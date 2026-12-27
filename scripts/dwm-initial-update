@@ -13,6 +13,17 @@ COMPLETE = Path("/var/lib/dwm-titus/initial-update/complete.json")
 HELPER = Path(__file__).resolve().parents[1] / "libexec/dwm-titus/dwm-initial-update-root"
 
 
+def distro_name():
+    """Return the short distribution name shown in prompts (Debian, Ubuntu, ...)."""
+    try:
+        import platform
+        release = platform.freedesktop_os_release()
+    except (OSError, AttributeError):
+        return "Linux"
+    known = {"debian": "Debian", "ubuntu": "Ubuntu"}
+    return known.get(release.get("ID", ""), release.get("NAME", "") or "Linux")
+
+
 def pending():
     """Return whether the image still needs its initial package update."""
     return PENDING.is_file() and not COMPLETE.exists()
@@ -33,7 +44,7 @@ def terminal():
         print("No initial image update is pending. Use Settings > System for package updates.")
         return 0
     trusted(HELPER)
-    print("Initial Ubuntu update: refresh package indexes, then upgrade packages.", flush=True)
+    print(f"Initial {distro_name()} update: refresh package indexes, then upgrade packages.", flush=True)
     print("Administrator authorization and apt confirmation are required. You can decline either.", flush=True)
     result = subprocess.run(["/usr/bin/pkexec", str(HELPER), "run"])
     if result.returncode:
@@ -90,9 +101,9 @@ def watch():
         elif ready:
             dialog = Gtk.MessageDialog(
                 message_type=Gtk.MessageType.QUESTION, buttons=Gtk.ButtonsType.NONE,
-                text="Update your new Ubuntu desktop?")
+                text=f"Update your new {distro_name()} desktop?")
             dialog.format_secondary_text(
-                "Repositories are reachable. Measure download mirrors and install current packages "
+                "Repositories are reachable. Refresh package indexes and install current packages "
                 "in a terminal. Administrator authorization and transaction confirmation follow. "
                 "You can keep working, retry later with dwm-initial-update, and restart when convenient.")
             dialog.add_button("Later", Gtk.ResponseType.CANCEL)
