@@ -106,12 +106,19 @@ if [ -z "$window" ]; then
 	exit 1
 fi
 
-DISPLAY=$display xprop -id "$window" _NET_WM_STATE | grep -q '_NET_WM_STATE_FULLSCREEN'
+# System Health is a sized floating window (90% x 85% of the monitor), not
+# fullscreen, so dwm keeps the keep-above polkit prompt in front of it.
+if DISPLAY=$display xprop -id "$window" _NET_WM_STATE | grep -q '_NET_WM_STATE_FULLSCREEN'; then
+	printf 'System Health opened fullscreen and would hide the polkit prompt\n' >&2
+	exit 1
+fi
 geometry=$(DISPLAY=$display xdotool getwindowgeometry --shell "$window")
 width=$(printf '%s\n' "$geometry" | awk -F= '$1 == "WIDTH" { print $2 }')
 height=$(printf '%s\n' "$geometry" | awk -F= '$1 == "HEIGHT" { print $2 }')
-[ "$width" = 1024 ]
-[ "$height" = 768 ]
+if [ "$width" != 922 ] || [ "$height" != 653 ]; then
+	printf 'System Health geometry %sx%s, expected 922x653\n' "$width" "$height" >&2
+	exit 1
+fi
 
 DISPLAY=$display HOME=$home XDG_CONFIG_HOME=$config_home XDG_DATA_HOME=$data_home XDG_RUNTIME_DIR=$runtime \
 	quickshell ipc --path "$config" call systemhealth close >/dev/null
@@ -372,7 +379,7 @@ if [ -z "$menu_window" ]; then
 fi
 
 [ "$(DISPLAY=$display HOME=$home XDG_CONFIG_HOME=$config_home XDG_DATA_HOME=$data_home XDG_RUNTIME_DIR=$runtime \
-	quickshell ipc --path "$config" call menu resultCount)" = 10 ]
+	quickshell ipc --path "$config" call menu resultCount)" = 12 ]
 [ "$(DISPLAY=$display HOME=$home XDG_CONFIG_HOME=$config_home XDG_DATA_HOME=$data_home XDG_RUNTIME_DIR=$runtime \
 	quickshell ipc --path "$config" call menu selectedLabel)" = Apps ]
 [ "$(DISPLAY=$display HOME=$home XDG_CONFIG_HOME=$config_home XDG_DATA_HOME=$data_home XDG_RUNTIME_DIR=$runtime \

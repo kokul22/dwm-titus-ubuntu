@@ -189,8 +189,14 @@ with tempfile.TemporaryDirectory(dir=os.environ["TMPDIR"]) as directory:
             ipc("weather")
             time.sleep(.2)
             assert len(Handler.requests) == request_count, "Reopening Weather made a network request"
+            # This port shows Weather as a managed floating window (so its city
+            # field takes keyboard focus), not a click-away panel popup: a click
+            # elsewhere leaves it open and the panel toggle closes it.
             run("xdotool", "mousemove", "20", "600", "click", "1")
-            wait(lambda: not state()["weatherVisible"], "Weather click-away failed")
+            time.sleep(.3)
+            assert state()["weatherVisible"], "Weather window closed on an outside click"
+            ipc("weather")
+            wait(lambda: not state()["weatherVisible"], "Weather toggle did not close the window")
             ipc("weather")
             wait(lambda: state()["weatherVisible"] and not state()["busy"], "Weather did not reopen for delayed fetch")
             Handler.code = 200
@@ -208,7 +214,7 @@ with tempfile.TemporaryDirectory(dir=os.environ["TMPDIR"]) as directory:
             time.sleep(2)
             after = sum(map(int, Path(f"/proc/{shell.pid}/stat").read_text().rsplit(")", 1)[1].split()[11:13]))
             assert after - before <= 15
-            print(f"Calendar leap year/navigation, popup Escape (including fetch)/click-away/clipboard/keybinds/overview hotkeys, persisted toggles, no automatic weather requests, explicit fetch/failure cache: PASS; closed idle ticks/2s={after-before}")
+            print(f"Calendar leap year/navigation, popup Escape (including fetch)/toggle-close/clipboard/keybinds/overview hotkeys, persisted toggles, no automatic weather requests, explicit fetch/failure cache: PASS; closed idle ticks/2s={after-before}")
         finally:
             if sys.exc_info()[0]:
                 print((work / "qml.log").read_text() if (work / "qml.log").exists() else "No QML log", file=sys.stderr)
