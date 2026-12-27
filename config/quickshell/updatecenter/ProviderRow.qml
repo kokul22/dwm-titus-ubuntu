@@ -20,7 +20,7 @@ Rectangle {
     readonly property bool providerMissing: root.provider.status === "unavailable" && root.provider.errorCode === "missing-provider"
     readonly property string relativeCheckAge: root.formatCheckAge(root.provider.lastSuccess, root.nowSeconds)
     readonly property var providerIcons: ({
-        "fedora": "../assets/update-center/ubuntu.svg",
+        "apt": "../assets/update-center/ubuntu.svg",
         "dwm-titus": "../assets/update-center/dwm-titus.png",
         "flatpak": "../assets/update-center/flatpak.svg",
         "mise": "../assets/update-center/mise.svg",
@@ -32,6 +32,7 @@ Rectangle {
     signal openUrlRequested(string url)
 
     function iconFor(providerId) {
+        if (providerId === "apt" && root.provider.name === "Debian") return "../assets/update-center/debian.svg";
         return root.providerIcons[providerId] || root.providerIcons.other;
     }
 

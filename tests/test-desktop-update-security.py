@@ -408,7 +408,7 @@ raise SystemExit(17)
 
         def package_command(args, **kwargs):
             if args[0] == "/usr/bin/bash":
-                self.assertEqual(args[:3], ["/usr/bin/bash", str(mapping), "fedora"])
+                self.assertEqual(args[:3], ["/usr/bin/bash", str(mapping), "apt"])
                 self.assertIn(args[3], ("required", "source-update", "desktop", "system-management", "theme", "fonts",
                                         "terminal-primary", "screenshot-optional", "theme-gtk", "provider-policy"))
                 profiles.append(args[3])

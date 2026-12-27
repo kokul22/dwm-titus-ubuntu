@@ -30,7 +30,7 @@ test -f "$row"
 test -f "$window"
 
 for mapping in \
-	'fedora:ubuntu.svg' \
+	'apt:ubuntu.svg' \
 	'dwm-titus:dwm-titus.png' \
 	'flatpak:flatpak.svg' \
 	'mise:mise.svg' \

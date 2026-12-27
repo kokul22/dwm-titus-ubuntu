@@ -67,7 +67,7 @@ def set_terminal_identity(environment=None, output=None):
 
 
 PROVIDER_TITLES = {
-    "fedora": ("Update system packages", "Recover system packages"),
+    "apt": ("Update system packages", "Recover system packages"),
     "flatpak": ("Update Flatpak packages", "Recover Flatpak packages"),
     "dwm-titus": ("Update DWM-Titus", "Recover DWM-Titus"),
     "mise": ("Update mise tools", "Recover mise tools"),
@@ -392,8 +392,8 @@ def parse_operation_stream(payload, action):
             "detail": audits[0][7]}
 
 
-def fedora_restart(payload):
-    CENTER["parse_fedora_snapshot"](payload)
+def apt_restart(payload):
+    CENTER["parse_apt_snapshot"](payload)
     rows = [row for row in records(payload, "state") if len(row) == 5 and row[1] == "update-restart"]
     if len(rows) != 1:
         raise ValueError("PackageKit restart state unavailable")
@@ -415,7 +415,7 @@ def recover_packagekit(operation):
     reconciled = run_command([helper, "snapshot-updates"], stream=False)
     unresolved = records(reconciled, "active-operation") or records(reconciled, "terminal-handoff")
     state = terminal_state["state"] if terminal_state else "interrupted" if unresolved else "succeeded"
-    restart = fedora_restart(reconciled)
+    restart = apt_restart(reconciled)
     if state == "interrupted" and terminal_state is not None:
         expected = [terminal_state["operation"], protocol_action,
                     "update" if protocol_action == "updates-install-all" else "refresh"]
@@ -425,7 +425,7 @@ def recover_packagekit(operation):
             # Its audit remains in PackageKit's journal; this is not success evidence.
             run_command([helper, "ack-operation", terminal_state["operation"]], stream=False)
             acknowledged = run_command([helper, "snapshot-updates"], stream=False)
-            restart = fedora_restart(acknowledged)
+            restart = apt_restart(acknowledged)
             if not records(acknowledged, "active-operation") and not records(acknowledged, "terminal-handoff"):
                 return result("unknown", "failed", "PackageKit state refreshed and interrupted result acknowledged; "
                               "the previous update outcome remains unknown. " + terminal_state["detail"], restart)
@@ -483,35 +483,35 @@ def trusted_native_command(path):
     return str(current)
 
 
-def execute_fedora(operation, action):
+def execute_apt(operation, action):
     if action == "recover":
         receipt = CENTER["active_operation"]()
         if receipt is None or receipt["operation"] != operation:
             raise ValueError("Ubuntu recovery does not own the active reservation")
-        if receipt["recovery_provider_phase"] != "fedora-dnf":
+        if receipt["recovery_provider_phase"] != "apt-upgrade":
             return recover_packagekit(operation)
         # Recover is an explicit retry, with apt's native lock and fresh
         # interactive plan/confirmation. It never claims rollback or that the
         # previous transaction succeeded.
         print_step("Previous apt outcome is unknown; retrying with a fresh native transaction plan")
-        CENTER["update_operation"](operation, phase="preparing", provider_phase="fedora-dnf",
+        CENTER["update_operation"](operation, phase="preparing", provider_phase="apt-upgrade",
                                    detail="Checking PackageKit before explicit native apt retry")
     else:
         checkpoint(operation, "preparing", "Checking for unfinished PackageKit work before apt")
     helper = str(CENTER_PATH.with_name("dwm-system-management"))
     initial = run_command([helper, "snapshot-updates"], stream=False, timeout=60)
-    CENTER["parse_fedora_snapshot"](initial)
+    CENTER["parse_apt_snapshot"](initial)
     if records(initial, "active-operation") or records(initial, "terminal-handoff"):
         return result("unknown", "interrupted",
                       "An existing PackageKit operation requires recovery before native apt can start. "
-                      "Open Settings > System > Ubuntu updates to finish or acknowledge that operation, then retry here.", "unknown")
+                      "Open Settings > System > " + CENTER["SYSTEM_PROVIDER_NAME"] + " updates to finish or acknowledge that operation, then retry here.", "unknown")
     recovery = [row for row in records(initial, "provider") if row[1] == "recovery"]
     if len(recovery) != 1 or recovery[0][2] != "available":
         raise ValueError("Authoritative PackageKit recovery state is unavailable")
     apt = trusted_native_command("/usr/bin/apt")
     sudo = trusted_native_command("/usr/bin/sudo")
     print_step("Starting native apt; review its transaction and confirmation below")
-    CENTER["update_operation"](operation, phase="fedora-executing", provider_phase="fedora-dnf",
+    CENTER["update_operation"](operation, phase="apt-executing", provider_phase="apt-upgrade",
                                detail="Native apt owns the terminal")
     # Inherit all three terminal descriptors: preserve native progress, scripts,
     # interactive authorization and transaction confirmation without output caps
@@ -697,9 +697,9 @@ def execute_provider(operation, provider, action):
         raise ValueError("invalid terminal operation")
     # Ubuntu (apt) has its own visible, bounded authoritative preflight below.
     # Repeating discovery here hides a full scan before the first progress line.
-    if provider != "fedora":
+    if provider != "apt":
         validate_provider_action(provider, action)
-    return {"fedora": execute_fedora, "dwm-titus": execute_desktop,
+    return {"apt": execute_apt, "dwm-titus": execute_desktop,
             "flatpak": execute_flatpak, "mise": execute_mise}[provider](operation, action)
 
 
