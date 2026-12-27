@@ -113,6 +113,26 @@ if DWM_TEST_BROWSER_DESKTOP=brave-wrapper.desktop \
 fi
 grep -Fq 'unsupported browser wrapper' "$work/wrapper.err"
 
+# Without Helium, Debian/Ubuntu Chromium is the next web-app browser.
+mv "$work/home/.local/share/applications/helium.desktop" "$work/home/.local/share/applications/chromium.desktop"
+DWM_TEST_BROWSER_DESKTOP=firefox.desktop run_webapp https://chromium.example
+grep -Fqx -- '--app=https://chromium.example' "$work/browser.log"
+DWM_TEST_BROWSER_DESKTOP=chromium.desktop run_webapp https://default-chromium.example
+grep -Fqx -- '--app=https://default-chromium.example' "$work/browser.log"
+mv "$work/home/.local/share/applications/chromium.desktop" "$work/home/.local/share/applications/unused.desktop"
+system_chromium=0
+for candidate in helium chromium google-chrome brave-browser; do
+	[[ -f /usr/share/applications/$candidate.desktop ]] && system_chromium=1
+done
+if [[ $system_chromium == 0 ]]; then
+	if DWM_TEST_BROWSER_DESKTOP=firefox.desktop run_webapp https://none.example 2>"$work/none.err"; then
+		printf 'webapp-launch succeeded without a Chromium-based browser.\n' >&2
+		exit 1
+	fi
+	grep -Fq 'no Chromium-based browser found' "$work/none.err"
+fi
+mv "$work/home/.local/share/applications/unused.desktop" "$work/home/.local/share/applications/helium.desktop"
+
 if run_webapp 2>"$work/missing.err"; then
 	printf 'webapp-launch accepted a missing URL.\n' >&2
 	exit 1

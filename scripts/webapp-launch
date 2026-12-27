@@ -101,8 +101,23 @@ esac
 browser=$(xdg-settings get default-web-browser 2>/dev/null || true)
 
 case $browser in
-google-chrome* | brave-* | microsoft-edge* | opera* | vivaldi* | helium-browser*) ;;
-*) browser="helium.desktop" ;;
+google-chrome* | chromium* | brave-* | microsoft-edge* | opera* | vivaldi* | helium-browser*) ;;
+*)
+	# --app needs a Chromium-family browser. Debian and Ubuntu package
+	# Chromium (chromium.desktop); Google Chrome and Brave ship .deb files.
+	browser=
+	for candidate in helium.desktop chromium.desktop google-chrome.desktop brave-browser.desktop; do
+		if browser=$candidate && find_browser_exec >/dev/null 2>&1; then
+			break
+		fi
+		browser=
+	done
+	if [[ -z $browser ]]; then
+		printf '%s: no Chromium-based browser found (install chromium, Google Chrome or Brave)\n' \
+			"${0##*/}" >&2
+		exit 1
+	fi
+	;;
 esac
 
 if ! browser_exec=$(find_browser_exec); then
