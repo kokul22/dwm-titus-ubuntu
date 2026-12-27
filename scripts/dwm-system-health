@@ -673,8 +673,10 @@ log_evidence() {
 	local file=$1
 	local recurring recent
 
-	recurring=$(sort "$file" | uniq -c | sort -nr | head -25 || true)
-	recent=$(tail -25 "$file" || true)
+	# Kernel messages separate WARNING/oops blocks with blank lines; those are
+	# not entries and showed up as a bare "2" in Recurring.
+	recurring=$(awk 'NF' "$file" | sort | uniq -c | sort -nr | head -25 || true)
+	recent=$(awk 'NF' "$file" | tail -25 || true)
 	printf 'Recurring: %s | Recent: %s' "$recurring" "$recent"
 }
 
