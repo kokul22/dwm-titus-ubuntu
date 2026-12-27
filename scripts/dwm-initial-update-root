@@ -60,9 +60,12 @@ def sources():
             if line.startswith("URIs:"):
                 uris.extend(line[5:].split())
             elif line.startswith("deb "):
-                parts = [part for part in line.split() if not part.startswith("[")]
-                if len(parts) > 1:
-                    uris.append(parts[1])
+                rest = line[4:].strip()
+                if rest.startswith("["):
+                    # Drop the whole option block, e.g. [arch=amd64 signed-by=/k.gpg].
+                    rest = rest.partition("]")[2].strip()
+                if rest:
+                    uris.append(rest.split()[0])
     return [uri for uri in dict.fromkeys(uris) if uri.startswith(("http://", "https://"))]
 
 
