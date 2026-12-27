@@ -6,8 +6,58 @@ versions from `config.mk`.
 
 ## [Unreleased]
 
+First release of **dwm-titus for Debian & Ubuntu**, a port of upstream
+dwm-titus 0.8.0 (synced through upstream `main` at `8e98f59`) to Debian 13 and
+Ubuntu 26.04. Upstream is Fedora-only; its ISO, Kickstart, DNF and RPM parts
+are not used.
+
+### Added
+
+- Support Debian 13 "trixie" alongside Ubuntu with the same installer: the
+  Debian archive Quickshell (0.3.0+, e.g. `trixie-backports`) is used when
+  available, `contrib` replaces `multiverse` for opt-in gaming, and packages
+  Debian does not carry are skipped with a clear message.
+- Show the Debian logo in the panel and Update Center on Debian, and the
+  Ubuntu logo elsewhere.
+- Run CI, CodeQL and the Podman test runner on `debian:13` and `ubuntu:26.04`
+  (`DWM_TEST_DISTRO=debian-13|ubuntu-26.04`), and add `check-debian-platform`
+  to `make check`.
+
+### Changed
+
+- Rename the Update Center system provider from `fedora` to `apt`; its label
+  follows `/etc/os-release`. Receipts from earlier builds are normalized on
+  read, so an interrupted update can still be recovered after upgrading.
+- Rewrite the README, documentation site, contributor, agent and release docs
+  for Debian & Ubuntu; the desktop updater and agent skills point at this
+  repository instead of the Fedora-only upstream.
+- Release only source archives (no ISO).
+- Remove Fedora installer branding and a stray `.deb` from the tree.
+
 ### Fixed
 
+- Let Picom choose its backend per renderer: the copied upstream sample
+  config pinned GLX, which froze the panel clock and lost the bar after a
+  Quickshell restart on llvmpipe (VMs) and NVIDIA.
+- Keep live XSETTINGS updates in Settings on procps-ng 4.0.4 (Debian 13,
+  Ubuntu 26.04), whose `pidwait` has no `-p`.
+- Stop system-management event monitors crashing on PyGObject 3.50 (Debian
+  13), whose `GLibUnix` lacks `signal_add`.
+- Report the Debian platform family in Settings, and name the running
+  distribution in the initial-update prompts and Flatpak hints.
+- Keep dash "Terminated" job notices out of hidden Wi-Fi error messages.
+- Keep the power watcher running when its quick GSettings probe exits before
+  it is identified, so light-locker changes keep reaching Control Center.
+- Recheck the notification capability when Settings starts watching the
+  notification server, so it no longer stays "unavailable" after a Quickshell
+  restart.
+- Accept the running PackageKit backport when procfs hides its executable.
+- Make cursor themes in `/usr/local` visible to Qt clients, so the cursor no
+  longer changes over the Quickshell panel.
+- Keep the panel's reserved space across Quickshell reloads, so windows no
+  longer open full screen under the bar.
+- Fix the wallpaper thumbnail gallery and rotation status, and stop reporting
+  random wallpaper as "partially applied".
 - Show the correct panel icon for running applications whose window class is
   not an icon name, such as Firefox (`org.mozilla.firefox`). The panel now
   falls back to the matching desktop entry's icon, and unknown applications

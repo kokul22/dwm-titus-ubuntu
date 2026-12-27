@@ -1,9 +1,10 @@
 <div align="center">
   <img alt="dwm-titus logo" src="./assets/branding/ctt-logo.png" />
-  <p><strong>A fast, focused X11 desktop for Ubuntu and Debian, built for keyboard-driven work.</strong></p>
+  <h1>dwm-titus for Debian &amp; Ubuntu</h1>
+  <p><strong>A fast, focused X11 desktop for Debian and Ubuntu, built for keyboard-driven work.</strong></p>
   <p>
-    <a href="https://dwm.christitus.com">Documentation</a> |
-    <a href="https://github.com/ChrisTitusTech/dwm-titus/releases/latest">Latest release</a> |
+    <a href="./docs/src/content/install.md">Documentation</a> |
+    <a href="https://github.com/kokul22/dwm-titus-ubuntu/releases/latest">Latest release</a> |
     <a href="./CHANGELOG.md">Changelog</a> |
     <a href="./CONTRIBUTING.md">Contributing</a>
   </p>
@@ -16,29 +17,35 @@ guided installation, and powerful customization. It is designed for people who
 want a responsive keyboard-first workflow without having to assemble every
 part themselves.
 
-**This is the Ubuntu port of dwm-titus.** It installs only the desktop
-environment (patched dwm, the Quickshell panel/Control Center/Settings, and the
-managed scripts and configs) on an existing Ubuntu system. The Fedora ISO,
-kickstart, and RPM packaging from upstream are removed. It supports Ubuntu
-25.04 and newer (developed on 26.04 LTS) and every official flavour (Kubuntu,
-Xubuntu, Lubuntu, Ubuntu MATE, Ubuntu Budgie, Ubuntu Studio, ...), plus
-derivatives whose `/etc/os-release` reports `ID_LIKE=ubuntu` and that are based
-on such a release. Quickshell needs Qt 6.6 or newer, so 24.04-based systems
-(Qt 6.4) are not supported. See
+**dwm-titus for Debian & Ubuntu** is a port of
+[Chris Titus Tech's dwm-titus](https://github.com/ChrisTitusTech/dwm-titus),
+which is Fedora-only since v0.7.0. It installs only the desktop environment
+(patched dwm, the Quickshell panel, Control Center and Settings, and the managed
+scripts and configs) on an existing Debian or Ubuntu system with apt. The
+Fedora ISO, Kickstart, DNF and RPM parts of upstream are not used. See
 [docs/UBUNTU-PORT.md](docs/UBUNTU-PORT.md) for what changed.
 
-**Debian is supported too.** Debian 13 "trixie" and newer (Qt 6.8), plus
-derivatives whose `/etc/os-release` reports `ID_LIKE=debian`, use the same
-installer and package names. On Debian the installer:
+Supported systems:
 
-- enables the `contrib` component (instead of Ubuntu's `multiverse`) and the
-  i386 architecture when you approve gaming, keeping a `*.dwm-titus.bak` copy
-  of every apt source file it edits;
-- installs Quickshell from the Debian archive when an enabled repository offers
-  version 0.3.0 or newer (forky/sid, or `trixie-backports`), and otherwise
-  builds the pinned release from source exactly as on Ubuntu;
-- skips packages Debian does not carry (Software & Updates, and Gamescope on
-  plain trixie, which is available from `trixie-backports`).
+- **Debian 13 "trixie"** and newer (Qt 6.8), plus derivatives whose
+  `/etc/os-release` reports `ID_LIKE=debian`.
+- **Ubuntu 25.04** and newer (developed and tested on 26.04 LTS), every official
+  flavour (Kubuntu, Xubuntu, Lubuntu, Ubuntu MATE, Ubuntu Budgie, Ubuntu
+  Studio, ...), plus derivatives whose `/etc/os-release` reports
+  `ID_LIKE=ubuntu`. Quickshell needs Qt 6.6 or newer, so 24.04-based systems
+  (Qt 6.4) are not supported.
+
+Both use the same installer and package names. Distribution differences:
+
+- Quickshell: Ubuntu does not package it, so the installer builds the pinned
+  release from source with `scripts/install-quickshell-ubuntu`. On Debian the
+  archive package is used when an enabled repository offers 0.3.0 or newer
+  (forky/sid, or `trixie-backports`); otherwise it is built from source too.
+- Gaming (opt-in) enables the i386 architecture plus `multiverse` on Ubuntu or
+  `contrib` on Debian, keeping a `*.dwm-titus.bak` copy of every apt source
+  file it edits.
+- Packages Debian does not carry are skipped (Software & Updates, and
+  Gamescope on plain trixie, which is available from `trixie-backports`).
 
 ## What You Get
 
@@ -48,7 +55,7 @@ installer and package names. On Debian the installer:
 | **Everyday essentials** | A polished panel with a keyboard layout switcher, application launcher, system tray, Control Center, Settings, notifications, screenshots, audio, brightness, and power controls. |
 | **Easy discovery** | A searchable window overview across tags, an interactive keybind viewer, guided display setup, built-in diagnostics, workstation self-heal, and clear unsupported-feature reporting. |
 | **Personal configuration** | Visual layout, per-tag gap and scale controls, optional floating titlebars, plus live-reloading hotkeys, themes, and window rules, with local configuration preserved across upgrades. |
-| **Simple installation** | One installer for an existing Ubuntu (or Ubuntu flavour) or Debian 13+ system. |
+| **Simple installation** | One installer for an existing Debian 13+ or Ubuntu 25.04+ (or Ubuntu flavour) system. |
 
 > dwm-titus is an X11 desktop. A Wayland-native session is not currently part
 > of the project scope.
@@ -56,7 +63,7 @@ installer and package names. On Debian the installer:
 ## Install
 
 ```bash
-git clone <this repository> ~/dwm-titus-ubuntu
+git clone https://github.com/kokul22/dwm-titus-ubuntu.git ~/dwm-titus-ubuntu
 cd ~/dwm-titus-ubuntu
 
 ./install.sh --dry-run --non-interactive --profile recommended
@@ -66,9 +73,7 @@ cd ~/dwm-titus-ubuntu
 The dry run shows the dependency and installation plan before anything changes.
 The installer requires an Ubuntu- or Debian-family `/etc/os-release` and `apt-get`,
 preserves existing personal configuration, installs dependencies with apt,
-builds and installs dwm, and builds Quickshell from source (Ubuntu does not
-package it) with `scripts/install-quickshell-ubuntu`. On Debian a packaged
-Quickshell 0.3+ is used when available.
+builds and installs dwm, and installs Quickshell as described above.
 
 | Profile | Includes |
 | --- | --- |
@@ -105,7 +110,7 @@ load `pam_gnome_keyring.so` and matching account/keyring passwords.
 
 ## Dependencies
 
-See [Desktop Dependencies](https://dwm.christitus.com/dependencies.html) for the
+See [Desktop Dependencies](docs/src/content/dependencies.md) for the
 packages behind each desktop component, installation-profile differences, and
 build, gaming, and image-specific dependencies.
 
@@ -193,22 +198,22 @@ after changing the shipped palettes.
 Cursor theme changes in Settings take effect immediately across running X11
 applications via `dwm-cursor-reload`.
 
-See the [Configuration Guide](https://dwm.christitus.com/configuration.html)
-and [Theming Guide](https://dwm.christitus.com/theming.html) for examples and
+See the [Configuration Guide](docs/src/content/configuration.md)
+and [Theming Guide](docs/src/content/theming.md) for examples and
 safe customization paths.
 
 ## Documentation
 
-- [Installation](https://dwm.christitus.com/install.html)
-- [Getting Started](https://dwm.christitus.com/getting-started.html)
-- [Keybindings](https://dwm.christitus.com/keybinds.html)
-- [Configuration](https://dwm.christitus.com/configuration.html)
-- [Theming](https://dwm.christitus.com/theming.html)
-- [Control Center](https://dwm.christitus.com/control-center.html)
-- [Updates](https://dwm.christitus.com/updates.html)
-- [Settings](https://dwm.christitus.com/settings.html)
-- [How dwm-titus Works](https://dwm.christitus.com/patches.html)
-- [Troubleshooting](https://dwm.christitus.com/troubleshooting.html)
+- [Installation](docs/src/content/install.md)
+- [Getting Started](docs/src/content/getting-started.md)
+- [Keybindings](docs/src/content/keybinds.md)
+- [Configuration](docs/src/content/configuration.md)
+- [Theming](docs/src/content/theming.md)
+- [Control Center](docs/src/content/control-center.md)
+- [Updates](docs/src/content/updates.md)
+- [Settings](docs/src/content/settings.md)
+- [How dwm-titus Works](docs/src/content/patches.md)
+- [Troubleshooting](docs/src/content/troubleshooting.md)
 
 The technical guide explains the project architecture, what dwm is, and how
 the maintained enhancements fit together. You do not need to understand or
@@ -220,7 +225,7 @@ Control Center's **Check Dependencies** opens an interactive dependency check
 and package repair in a terminal. System Health's dependency **Repair** opens
 package repair directly, including optional tools reported by its scan. You can also run
 `dwm-desktop-update install-dependencies`. It uses the trusted installed package
-map, installs missing Ubuntu dependencies after administrator authorization and
+map, installs missing Debian or Ubuntu dependencies after administrator authorization and
 apt transaction confirmation, and preserves desktop files, installation receipts,
 and Update Center status. Finish or recover any active desktop update first.
 
@@ -261,10 +266,10 @@ terminal with visible output and authorization prompts.
 
 You can also open **Control Center -> System Health** for a graphical overview.
 If the session does not start, run `startx` from a TTY to see its error output.
-The [Troubleshooting Guide](https://dwm.christitus.com/troubleshooting.html)
+The [Troubleshooting Guide](docs/src/content/troubleshooting.md)
 covers common session, panel, terminal, theme, display, and NVIDIA issues.
 
-If the problem remains, [open an issue](https://github.com/ChrisTitusTech/dwm-titus/issues)
+If the problem remains, [open an issue](https://github.com/kokul22/dwm-titus-ubuntu/issues)
 and include the relevant diagnostic output. Review it first and remove any
 private system information.
 
@@ -295,3 +300,12 @@ Project requirements and active work are tracked in [SPEC.md](SPEC.md),
 The installer enables `systemd-timesyncd.service` only when no other time
 provider (chrony, ntp, ntpsec, openntpd) is installed or active, and preserves an
 explicit timesyncd mask. Check with `timedatectl status`.
+
+## Credits and license
+
+dwm-titus for Debian & Ubuntu is based on
+[dwm-titus](https://github.com/ChrisTitusTech/dwm-titus) by Chris Titus Tech
+and its contributors, which in turn builds on [dwm](https://dwm.suckless.org/)
+from suckless.org. Desktop features, design and most of the code come from
+upstream; this repository ports them to Debian and Ubuntu. It is distributed
+under the same MIT/X Consortium license; see [LICENSE](LICENSE).
