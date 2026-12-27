@@ -1,5 +1,5 @@
 <div align="center">
-  <img alt="dwm-titus logo" src="./branding/anaconda/usr/share/anaconda/pixmaps/ctt-logo.png" />
+  <img alt="dwm-titus logo" src="./assets/branding/ctt-logo.png" />
   <p><strong>A fast, focused X11 desktop for Ubuntu and Debian, built for keyboard-driven work.</strong></p>
   <p>
     <a href="https://dwm.christitus.com">Documentation</a> |
