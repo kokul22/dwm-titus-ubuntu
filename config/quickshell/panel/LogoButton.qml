@@ -16,8 +16,10 @@ PanelPill {
 
         anchors.centerIn: parent
         width: Theme.scaledSize(24)
-        height: Theme.scaledSize(25.2)
-        source: Qt.resolvedUrl("../assets/ctt_logo.png")
+        height: Theme.scaledSize(24)
+        source: Qt.resolvedUrl("../assets/ubuntu-logo.svg")
+        sourceSize.width: width * 2
+        sourceSize.height: height * 2
         fillMode: Image.PreserveAspectFit
         asynchronous: true
         smooth: true
@@ -27,7 +29,7 @@ PanelPill {
     UiText {
         anchors.centerIn: parent
         visible: logoImage.status === Image.Error
-        text: "CTT"
+        text: "UBU"
         color: Theme.accent
         font.pixelSize: Theme.tinyFontSize
         font.bold: true
