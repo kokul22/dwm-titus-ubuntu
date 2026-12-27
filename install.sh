@@ -632,6 +632,31 @@ configure_quickshell_picom_opacity() {
 	ok "Configured fully opaque Quickshell windows in Picom."
 }
 
+# The Picom sample pins backend = "glx". As the system default that overrides
+# dwm-settings-picom's renderer-aware "auto" policy, so software (VM) and NVIDIA
+# renderers run GLX anyway and can present stale frames (a frozen panel clock,
+# a missing bar after a Quickshell restart). Only the unmodified sample line in
+# a configuration this installer manages is released back to "auto".
+release_picom_sample_backend() {
+	local config="/etc/xdg/picom.conf"
+	local sample_backend='^backend = "glx";?[[:space:]]*$'
+	local tmp
+
+	[[ -f $config ]] || return 0
+	sudo grep -Eq "$sample_backend" "$config" || return 0
+	sudo grep -Fq "name != 'quickshell'" "$config" || return 0
+	tmp="$(mktemp)"
+	if sudo sed -E "s/${sample_backend}/# backend = \"glx\"  # dwm-titus: chosen per renderer by dwm-settings-picom/" \
+		"$config" >"$tmp" && [[ -s $tmp ]]; then
+		[[ -f ${config}.dwm-titus.bak ]] || sudo install -o root -g root -m 0644 "$config" "${config}.dwm-titus.bak"
+		sudo install -o root -g root -m 0644 "$tmp" "$config"
+		ok "Picom backend now follows the detected renderer (GLX on Intel/AMD, XRender otherwise)."
+	else
+		warn "Could not release the Picom sample backend; GLX stays pinned in $config."
+	fi
+	rm -f "$tmp"
+}
+
 configure_displays_after_install() {
 	local answer
 
@@ -777,6 +802,7 @@ fi
 
 if command -v picom >/dev/null 2>&1; then
 	configure_quickshell_picom_opacity
+	release_picom_sample_backend
 fi
 
 # ── Optional desktop extras ──────────────────────────────

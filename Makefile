@@ -793,6 +793,9 @@ release-check: all
 check-picom:
 	$(call run_managed_test,python3 tests/test-picom.py)
 
+check-install-picom-backend:
+	$(call run_managed_test,bash tests/test-install-picom-backend.sh)
+
 check-picom-xvfb:
 	$(call run_managed_test,python3 tests/test-picom-xvfb.py)
 
@@ -803,7 +806,7 @@ check-initial-update:
 	$(call run_managed_test,python3 tests/test-initial-update.py)
 	$(call run_managed_test,dbus-run-session -- xvfb-run -a /usr/bin/python3 tests/test-initial-update-ui.py)
 
-check: check-picom check-picom-xvfb
+check: check-picom check-install-picom-backend check-picom-xvfb
 	$(MAKE) check-initial-update
 	$(MAKE) check-app-themes
 	$(MAKE) check-desktop-update
@@ -885,7 +888,7 @@ check: check-picom check-picom-xvfb
 	$(MAKE) check-lightdm-config
 	$(MAKE) release-check
 
-.PHONY: check-update-center check-update-center-terminal check-update-center-window-rule check-quickshell-update-center-model check-quickshell-update-center check-quickshell-update-center-xvfb check-initial-update install-files install-user-files install-system-files clean all check check-desktop-update check-picom check-picom-xvfb check-accessibility check-appearance check-phase5-optional-components check-build-config check-build-deps check-default-apps check-xdg-autostart check-dev-sync-install \
+.PHONY: check-install-picom-backend check-update-center check-update-center-terminal check-update-center-window-rule check-quickshell-update-center-model check-quickshell-update-center check-quickshell-update-center-xvfb check-initial-update install-files install-user-files install-system-files clean all check check-desktop-update check-picom check-picom-xvfb check-accessibility check-appearance check-phase5-optional-components check-build-config check-build-deps check-default-apps check-xdg-autostart check-dev-sync-install \
 	check-cursor-reload \
 	check-test-runner \
 	check-test-runner-podman \
