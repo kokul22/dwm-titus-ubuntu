@@ -1,0 +1,17 @@
+FROM docker.io/library/debian:13
+
+COPY scripts/dwm-packages.sh /tmp/dwm-packages.sh
+# Capabilities stay in the product package map. Extra utilities serve existing
+# automated gates: lint, formatting, Git staging, and GTK/Pillow fixtures.
+RUN bash -euo pipefail -c 'source /tmp/dwm-packages.sh; \
+    export DEBIAN_FRONTEND=noninteractive; apt-get update; \
+    packages=$(for profile in ci-smoke runtime-required wifi terminal desktop system-management qml-validation; do \
+        dwm_packages debian "$profile"; done); \
+    mapfile -t packages < <(printf "%s\n" "$packages" | sort -u); \
+    apt-get install -y --no-install-recommends "${packages[@]}" \
+        bash git tar findutils diffutils shellcheck shfmt \
+        rsync python3-pil libgtk-3-0t64 libgtk-4-1 xauth sudo ca-certificates; \
+    apt-get clean; rm -rf /var/lib/apt/lists/* /tmp/dwm-packages.sh'
+
+# No systemd, host session, or hardware is required by the runner.
+ENV QT_QUICK_BACKEND=software

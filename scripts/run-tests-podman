@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-fedora_release=${DWM_TEST_FEDORA_RELEASE:-45}
-case "$fedora_release" in
-44 | 45) ;;
+test_distro=${DWM_TEST_DISTRO:-debian-13}
+case "$test_distro" in
+debian-13 | ubuntu-26.04) ;;
 *)
-	printf 'Supported test releases are Fedora 44 and 45\n' >&2
+	printf 'Supported test distributions are debian-13 and ubuntu-26.04\n' >&2
 	exit 2
 	;;
 esac
@@ -56,16 +56,16 @@ reject_nested_mounts() {
 # Reject every descendant mount, even ignored scratch; nonrecursive binds
 # prevent any later child mount from becoming a writable path in the container.
 reject_nested_mounts
-image=localhost/dwm-titus-tests:fedora-$fedora_release
-containerfile=tests/containers/fedora-$fedora_release/Containerfile
-printf '==> Building Fedora %s test image\n' "$fedora_release"
+image=localhost/dwm-titus-tests:$test_distro
+containerfile=tests/containers/$test_distro/Containerfile
+printf '==> Building %s test image\n' "$test_distro"
 set +e
 tar -C "$source_tree" -cf - scripts/dwm-packages.sh "$containerfile" |
 	podman build --tag "$image" --file "$containerfile" -
 build_status=("${PIPESTATUS[@]}")
 set -e
 if ((build_status[1] != 0 || build_status[0] != 0)); then
-	printf 'Fedora %s image build failed (context %s, build %s)\n' "$fedora_release" "${build_status[@]}" >&2
+	printf '%s image build failed (context %s, build %s)\n' "$test_distro" "${build_status[@]}" >&2
 	((build_status[1] == 0)) || exit "${build_status[1]}"
 	exit "${build_status[0]}"
 fi
@@ -129,7 +129,7 @@ if ((EUID == 0)); then
     done
     [[ -S /tmp/.X11-unix/X0 ]] || { cat /workspace/reserved-x11.log >&2; exit 1; }
 fi
-printf "==> Running scripts/run-tests in Fedora\n"
+printf "==> Running scripts/run-tests in the container\n"
 if "${test_command[@]}" "$@"; then
     exit 0
 else
@@ -141,7 +141,7 @@ fi
 run_status=("${PIPESTATUS[@]}")
 set -e
 if ((run_status[1] != 0)); then
-	printf 'Fedora %s container failed (status %s); see staging/test diagnostics above\n' "$fedora_release" "${run_status[1]}" >&2
+	printf '%s container failed (status %s); see staging/test diagnostics above\n' "$test_distro" "${run_status[1]}" >&2
 	exit "${run_status[1]}"
 fi
 if ((run_status[0] != 0)); then

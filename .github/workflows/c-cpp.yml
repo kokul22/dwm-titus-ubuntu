@@ -17,14 +17,14 @@ concurrency:
 
 jobs:
   validate:
-    name: Desktop smoke (Fedora ${{ matrix.fedora }})
+    name: Desktop smoke (${{ matrix.image }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        fedora: [45, 44]
-    container: fedora:${{ matrix.fedora }}
+        image: ["debian:13", "ubuntu:26.04"]
+    container: ${{ matrix.image }}
     defaults:
       run:
         shell: bash
@@ -33,7 +33,9 @@ jobs:
 
     steps:
       - name: Install checkout dependency
-        run: dnf install -y --setopt=install_weak_deps=False git-core
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates
 
       - uses: actions/checkout@v7
         with:
@@ -42,8 +44,9 @@ jobs:
       - name: Install build and smoke dependencies
         run: |
           source scripts/dwm-packages.sh
-          mapfile -t packages < <(dwm_packages fedora ci-smoke)
-          dnf install -y --setopt=install_weak_deps=False "${packages[@]}"
+          . /etc/os-release
+          mapfile -t packages < <(dwm_packages "$ID" ci-smoke)
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${packages[@]}"
 
       - name: Build dwm
         run: |
@@ -53,6 +56,6 @@ jobs:
       - name: Launch desktop and check basic interaction
         timeout-minutes: 2
         run: |
-          install -d -m 0700 -o nobody -g nobody /home/dwm-ci /run/dwm-ci "$DWM_TEST_TMP_ROOT"
+          install -d -m 0700 -o nobody -g nogroup /home/dwm-ci /run/dwm-ci "$DWM_TEST_TMP_ROOT"
           runuser -u nobody -- env HOME=/home/dwm-ci XDG_RUNTIME_DIR=/run/dwm-ci \
             scripts/run-tests timeout --kill-after=5s 90s python3 tests/test-desktop-smoke.py
