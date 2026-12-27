@@ -65,9 +65,7 @@ env HOME="$work/home" PATH="$work/bin" "$BASH_BIN" "$HELPER" --format health-tsv
 grep -Fq $'ok\tdependency-package-libpam-gnome-keyring' "$work/keyring-ok"
 
 # The command-line dependency checker must detect the same missing PAM package.
-for cmd in paste; do
-	ln -s "$(command -v "$cmd")" "$work/bin/$cmd"
-done
+ln -s "$(command -v paste)" "$work/bin/paste"
 for cmd in xkbset quickshell picom feh xsettingsd bwrap dex amixer jq bluetoothctl blueman-applet xdg-open; do
 	cp "$work/bin/cc" "$work/bin/$cmd"
 done

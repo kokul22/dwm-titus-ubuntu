@@ -519,7 +519,7 @@ mv "$work/bin/dwm-terminal.saved" "$work/bin/dwm-terminal"
 unset DWM_TEST_CONTROL_HELPER
 
 grep -Fq 'watchChanges: true' "$repo/config/quickshell/appearance/AppearanceModel.qml"
-[ "$(grep -Fc 'watchChanges: true' "$repo/config/quickshell/appearance/AppearanceModel.qml")" -eq 8 ]  # themes x2, personalization, fonts x2, wallpaper dirs, cycle config + last pick
+[ "$(grep -Fc 'watchChanges: true' "$repo/config/quickshell/appearance/AppearanceModel.qml")" -eq 8 ] # themes x2, personalization, fonts x2, wallpaper dirs, cycle config + last pick
 [ "$(grep -Fc 'onFileChanged: reload()' "$repo/config/quickshell/appearance/AppearanceModel.qml")" -eq 9 ]
 grep -Fq 'themes.toml' "$repo/config/quickshell/appearance/AppearanceModel.qml"
 grep -Fq 'ClickAwayPopup {' "$repo/config/quickshell/controlcenter/ControlCenterWindow.qml"

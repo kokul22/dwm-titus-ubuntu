@@ -48,12 +48,12 @@ for tool in bash sh dirname pwd printf echo grep awk cat sed cut tr rm paste chm
 	[ -n "$cmd_path" ] && ln -sf "$cmd_path" "$work/bin/$tool"
 done
 
-# Mock rpm
-cat >"$work/bin/rpm" <<'SH'
+# Mock dpkg-query: every probed Debian/Ubuntu package is installed.
+cat >"$work/bin/dpkg-query" <<'SH'
 #!/bin/sh
-exit 0
+printf 'install ok installed'
 SH
-chmod +x "$work/bin/rpm"
+chmod +x "$work/bin/dpkg-query"
 
 # 1. Non-interactive mode when all dependencies satisfied
 output=$(env HOME="$work/home" PATH="$work/bin" \
