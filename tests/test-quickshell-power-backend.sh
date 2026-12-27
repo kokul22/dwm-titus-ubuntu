@@ -680,8 +680,11 @@ while [ "$i" -lt 100 ] &&
 	sleep 0.05
 	i=$((i + 1))
 done
-[ -r "$work/state/monitor.pid" ]
-[ -r "$work/state/settings-monitor.pid" ]
+if [ ! -r "$work/state/monitor.pid" ] || [ ! -r "$work/state/settings-monitor.pid" ]; then
+	printf 'Power watcher did not start both monitors\n' >&2
+	cat "$work/watch.out" "$work/actions.log" >&2 2>/dev/null || :
+	exit 1
+fi
 if grep -Fq 'lock-after-screensaver:' "$work/watch.out"; then
 	printf 'GSettings watcher emitted a change before the external trigger\n' >&2
 	exit 1
