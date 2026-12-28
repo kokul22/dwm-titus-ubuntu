@@ -144,7 +144,7 @@ wait_for_count() {
 	count_path=$1
 	expected_count=$2
 	attempt=0
-	while [ "$attempt" -lt 500 ]; do
+	while [ "$attempt" -lt 100 ]; do
 		[ "$(cat "$count_path" 2>/dev/null || :)" != "$expected_count" ] || return 0
 		attempt=$((attempt + 1))
 		sleep 0.02
@@ -508,6 +508,8 @@ EOF
 		chmod +x "$work/custom-prefix/bin/dwm-desktop-update"
 		session_runner=$work/custom-prefix/bin/dwm
 	fi
+	# These displays have no X socket, so give the wallpaper helper a test
+	# session identity instead of relying on a stray /tmp/.X11-unix/X99.
 	case_display=:99
 	[ "$mode" != startx ] || case_display=:100
 	[ "$mode" != custom-prefix ] || case_display=:197
@@ -537,6 +539,7 @@ EOF
 				XDG_CONFIG_HOME="$home/.config" \
 				XDG_SESSION_TYPE=wayland \
 				DWM_AUTOSTART_NO_INPUT_WATCH=1 \
+				DWM_TEST_WALLPAPER_SESSION_IDENTITY_PREFIX=autostart \
 				TEST_AUTOSTART_ITERATION="$iteration" \
 				TEST_QUICKSHELL_PGREP_RACE="$([ "$iteration" = 1 ] && printf 1 || printf 0)" \
 				DWM_AUTOSTART_NO_SETSID=1 \
@@ -552,6 +555,7 @@ EOF
 				XDG_RUNTIME_DIR="$runtime" \
 				XDG_SESSION_TYPE=wayland \
 				DWM_AUTOSTART_NO_INPUT_WATCH=1 \
+				DWM_TEST_WALLPAPER_SESSION_IDENTITY_PREFIX=autostart \
 				TEST_AUTOSTART_ITERATION="$iteration" \
 				TEST_QUICKSHELL_PGREP_RACE="$([ "$mode" = display-manager ] && [ "$iteration" = 1 ] && printf 1 || printf 0)" \
 				DWM_AUTOSTART_NO_SETSID=1 \

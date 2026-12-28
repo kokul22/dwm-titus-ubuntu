@@ -44,8 +44,9 @@ are not used.
   and action signals. The installer now adds a managed
   `/etc/apparmor.d/local/notify-send` override (never replacing local rules),
   and uninstall removes it.
-- Autostart test: wait up to 10 seconds for the asynchronous wallpaper helper so
-  the check no longer flakes on slower machines.
+- Autostart test: give the wallpaper helper a test session identity. The test's
+  fake displays have no X socket, so it only passed when a stray
+  `/tmp/.X11-unix/X99` was left by another Xvfb.
 - Build Quickshell under `/var/tmp` instead of `/tmp` on Ubuntu. Ubuntu 26.04
   mounts `/tmp` as a RAM-backed tmpfs, and the 2.5 GB build failed with
   `ar: unable to copy file` on a 6 GB machine. Override with
