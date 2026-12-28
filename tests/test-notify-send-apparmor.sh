@@ -19,6 +19,7 @@ info() { :; }
 ok() { :; }
 warn() { printf 'WARN %s\n' "$1" >>"$work/warnings"; }
 sudo() { "$@"; }
+# shellcheck disable=SC2034 # read by the sourced installer function
 REPO_DIR=$repo
 # shellcheck source=/dev/null
 . "$work/fn.sh"

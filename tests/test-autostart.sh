@@ -166,8 +166,15 @@ wait_for_quickshell_executable() {
 }
 
 mkdir -p "$work/bin" "$work/runtime-bin/normal" "$work/runtime-bin/stubborn"
-cp "$(command -v sleep)" "$work/runtime-bin/normal/quickshell"
-cp "$(command -v sleep)" "$work/runtime-bin/stubborn/quickshell"
+# The fake Quickshell must be a real binary named quickshell. Ubuntu 26.04's
+# uutils sleep is a multicall binary that refuses unknown names, so fall back
+# to GNU sleep (gnusleep) when the copied sleep does not run.
+for sleep_binary in "$(command -v sleep)" "$(command -v gnusleep || :)"; do
+	[ -n "$sleep_binary" ] || continue
+	cp "$sleep_binary" "$work/runtime-bin/normal/quickshell"
+	"$work/runtime-bin/normal/quickshell" 0 2>/dev/null && break
+done
+cp "$work/runtime-bin/normal/quickshell" "$work/runtime-bin/stubborn/quickshell"
 
 cat >"$work/bin/id" <<'EOF'
 #!/bin/sh
