@@ -19,7 +19,7 @@ jobs:
   validate:
     name: Desktop smoke (${{ matrix.image }})
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -46,7 +46,34 @@ jobs:
           source scripts/dwm-packages.sh
           . /etc/os-release
           mapfile -t packages < <(dwm_packages "$ID" ci-smoke)
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${packages[@]}"
+          mapfile -t qs_runtime < <(dwm_packages "$ID" quickshell-runtime)
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${packages[@]}" "${qs_runtime[@]}"
+
+      - name: Install Quickshell from trixie-backports (Debian 13)
+        if: matrix.image == 'debian:13'
+        run: |
+          printf 'deb http://deb.debian.org/debian trixie-backports main\n' > /etc/apt/sources.list.d/trixie-backports.list
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -t trixie-backports --no-install-recommends quickshell
+          quickshell --version
+
+      - name: Restore cached Quickshell build (Ubuntu 26.04)
+        if: matrix.image == 'ubuntu:26.04'
+        id: qs-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/bin/quickshell
+            /usr/local/lib/qt6/qml/Quickshell
+          key: quickshell-ubuntu-26.04-${{ hashFiles('scripts/install-quickshell-ubuntu') }}
+
+      - name: Build Quickshell from source (Ubuntu 26.04)
+        if: matrix.image == 'ubuntu:26.04' && steps.qs-cache.outputs.cache-hit != 'true'
+        run: |
+          source scripts/dwm-packages.sh
+          mapfile -t qs_build < <(dwm_packages ubuntu quickshell-build)
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${qs_build[@]}"
+          scripts/install-quickshell-ubuntu --prefix /usr/local
 
       - name: Build dwm
         run: |
