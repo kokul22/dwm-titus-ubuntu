@@ -22,6 +22,14 @@ if [[ -e $test_root ]]; then
 		printf 'Test root is not a directory: %s\n' "$test_root" >&2
 		exit 2
 	}
+	if ((EUID != 0)); then
+		test_root_mode=$(stat -c '%a' -- "$test_root" 2>/dev/null || printf '')
+		if [[ -n $test_root_mode ]] && ((8#$test_root_mode & 0022)); then
+			printf 'Refusing group/world-writable test root (%s, mode %s).\n' "$test_root" "$test_root_mode" >&2
+			printf 'Run: chmod 0700 %q  (or pass DWM_TEST_TMP_ROOT=/path/to/0700-dir)\n' "$test_root" >&2
+			exit 2
+		fi
+	fi
 else
 	if ((EUID == 0)); then
 		install -d -m 0711 -- "$test_root"
@@ -34,7 +42,22 @@ work=$(mktemp -d "$test_root/dwm-titus-tests.XXXXXX")
 # shellcheck disable=SC2329
 cleanup() {
 	local status=$?
+	local mount_point unmount_cmd
 	trap - EXIT HUP INT TERM
+	if command -v fusermount3 >/dev/null 2>&1; then
+		unmount_cmd=fusermount3
+	elif command -v fusermount >/dev/null 2>&1; then
+		unmount_cmd=fusermount
+	else
+		unmount_cmd=
+	fi
+	if [[ -n $unmount_cmd && -d $work/xdg/runtime ]]; then
+		for mount_point in "$work/xdg/runtime/doc" "$work/xdg/runtime/gvfs"; do
+			if mountpoint -q "$mount_point" 2>/dev/null; then
+				"$unmount_cmd" -uz "$mount_point" 2>/dev/null || true
+			fi
+		done
+	fi
 	if ! find "$work" -depth -delete 2>/dev/null; then
 		if command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
 			if ! sudo -n find "$work" -depth -delete; then

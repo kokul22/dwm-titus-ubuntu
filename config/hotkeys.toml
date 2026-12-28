@@ -199,5 +199,6 @@ buttons = [
   { click="ClkClientWin", mod="SUPER",  button=1,  func="moveorplace",  i=2 },
   { click="ClkClientWin", mod="SUPER",  button=3,  func="resizemouse" },
   { click="ClkTagBar",    mod="",       button=1,  func="view" },
+  # Applies to dwm's native bar; the Quickshell panel handles left-click only.
   { click="ClkTagBar",    mod="",       button=3,  func="toggleview" },
 ]

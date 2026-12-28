@@ -2019,7 +2019,8 @@ getparentprocess(pid_t p)
 	if (!(f = fopen(buf, "r")))
 		return 0;
 
-	fscanf(f, "%*u %*s %*c %u", &v);
+	if (fscanf(f, "%*u %*s %*c %u", &v) != 1)
+		v = 0;
 	fclose(f);
 #endif /* __linux__*/
 
@@ -2048,17 +2049,23 @@ getstatusbarpid()
 	if (statuspid > 0) {
 		snprintf(buf, sizeof(buf), "/proc/%u/cmdline", statuspid);
 		if ((fp = fopen(buf, "r"))) {
-			fgets(buf, sizeof(buf), fp);
-			while ((c = strchr(str, '/')))
-				str = c + 1;
-			fclose(fp);
-			if (!strcmp(str, STATUSBAR))
-				return statuspid;
+			if (fgets(buf, sizeof(buf), fp)) {
+				while ((c = strchr(str, '/')))
+					str = c + 1;
+				fclose(fp);
+				if (!strcmp(str, STATUSBAR))
+					return statuspid;
+			} else {
+				fclose(fp);
+			}
 		}
 	}
 	if (!(fp = popen("pidof -s "STATUSBAR, "r")))
 		return -1;
-	fgets(buf, sizeof(buf), fp);
+	if (!fgets(buf, sizeof(buf), fp)) {
+		pclose(fp);
+		return -1;
+	}
 	pclose(fp);
 	return strtol(buf, NULL, 10);
 }

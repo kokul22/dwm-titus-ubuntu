@@ -30,8 +30,10 @@ use `make native` for published binaries.
 10. Record the tested Debian and Ubuntu releases, Quickshell version and source
     (Debian package or source build), architectures, X11 environments, known
     limitations, and SHA-256 checksum in the release notes.
-11. Tag the release only after the required checks pass and the maintainer
-    approves publication.
+11. Tag the release using the `-ubuntu.N` fork suffix (for example
+    `v0.8.0-ubuntu.1`) so tags do not collide with upstream's Fedora tags when
+    fetching both remotes. Tag only after the required checks pass and the
+    maintainer approves publication.
 
 `scripts/run-tests` creates an isolated directory below
 `${DWM_TEST_TMP_ROOT:-$HOME/tmp}` and removes it on success, failure, or

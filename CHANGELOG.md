@@ -6,6 +6,25 @@ versions from `config.mk`.
 
 ## [Unreleased]
 
+### Fixed
+
+- `scripts/run-tests` now releases leftover `fuse.portal`/`gvfs` mounts under
+  `$work/xdg/runtime` during cleanup (fixes `check-desktop-update` exit 1) and
+  fails fast with a clear error when an existing `$DWM_TEST_TMP_ROOT` is
+  group/world-writable.
+- Silence the three `-Wunused-result` warnings in `dwm.c` (`getparentprocess`
+  and `getstatusbarpid`).
+
+### Changed
+
+- `install.sh` prints brief post-install notes when no web browser is present
+  and for minimal Debian systems (`trixie-backports` and NetworkManager handoff).
+- Document the `-ubuntu.N` release tag convention in `docs/RELEASING.md`, the
+  `dwm-i3lock` `LockedHint`, `dwm-clipboard-observer` `systemd --user`, and
+  Ubuntu 26.04 Astro Node `>=22.23.4` notes in `docs/UBUNTU-PORT.md`, and the
+  Quickshell panel click note in `config/hotkeys.toml`.
+- Remove unused Anaconda-era `scripts/generate-sidebar-logo.py`.
+
 ## [0.8.0-ubuntu.1] - 2026-12-29
 
 First release of **dwm-titus for Ubuntu & Debian**, a port of upstream

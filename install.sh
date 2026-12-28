@@ -1040,6 +1040,17 @@ echo "  • Log out and select 'dwm', or start with: startx"
 if [[ $currentdm == "lightdm" ]]; then
 	echo "  • Start LightDM now (optional): sudo systemctl start lightdm.service"
 fi
+if ! command -v firefox >/dev/null 2>&1 &&
+	! command -v firefox-esr >/dev/null 2>&1 &&
+	! command -v chromium >/dev/null 2>&1 &&
+	! command -v google-chrome >/dev/null 2>&1 &&
+	! command -v brave-browser >/dev/null 2>&1; then
+	echo "  • No web browser detected; install firefox-esr or chromium for SUPER+B and web apps"
+fi
+if [[ $DISTRO_FAMILY == "debian" ]]; then
+	echo "  • Minimal Debian: enable trixie-backports for prebuilt quickshell/gamescope if desired,"
+	echo "    and ensure NetworkManager owns interfaces previously configured in /etc/network/interfaces"
+fi
 echo ""
 echo "  SUPER+/   keybind viewer     SUPER+X  terminal"
 echo "  SUPER+F1  control center     SUPER+R  app launcher"

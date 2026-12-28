@@ -47,6 +47,14 @@ update can still be recovered after upgrading. User-facing labels follow
   release upgrade: `scripts/install-quickshell-ubuntu --force`.
 - Ubuntu 24.04 LTS ships Qt 6.4.2, which is below Quickshell's Qt ≥ 6.6
   requirement and is not supported.
+- Under GDM/SDDM, `dwm-i3lock` locks the screen visually but does not set
+  systemd-logind `LockedHint`.
+- On Ubuntu 26.04, `dwm-clipboard-observer` fails closed under non-dumpable
+  same-UID ancestors (`systemd --user` with `CAP_CHECKPOINT_RESTORE`, or
+  `sshd-session`). Real GDM/LightDM desktop logins work because the session
+  worker boundary is `uid=0`.
+- Building the Astro documentation site (`npm --prefix docs run build`) needs
+  Node.js `>=22.23.4` (`astro@7.5.2`); Ubuntu 26.04's archive ships `22.22.1`.
 - GNOME 50 has no GNOME-on-X11 session, but GDM still launches other X11
   sessions such as dwm.
 
