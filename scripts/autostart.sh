@@ -43,7 +43,11 @@ gtk_csd_block() {
 		"$GTK_CSD_END"
 }
 ensure_gtk_csd_overrides() {
-	gtk_dir=${XDG_CONFIG_HOME:-$HOME/.config}/gtk-3.0
+	# XDG: a relative XDG_CONFIG_HOME is invalid and must be ignored.
+	case ${XDG_CONFIG_HOME:-} in
+	/*) gtk_dir=$XDG_CONFIG_HOME/gtk-3.0 ;;
+	*) gtk_dir=$HOME/.config/gtk-3.0 ;;
+	esac
 	gtk_css=$gtk_dir/gtk.css
 	[ -L "$gtk_css" ] && return 0
 	mkdir -p "$gtk_dir" 2>/dev/null || return 0

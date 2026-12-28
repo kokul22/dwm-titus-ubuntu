@@ -612,6 +612,9 @@ run_relative_config_home_case() {
 	wait_for_marker "$state/quickshell.running"
 	grep -Fq -- "--path $home/.config/quickshell/shell.qml --no-duplicate" \
 		"$state/quickshell.args"
+	# The GTK CSD override must not follow the relative path either.
+	[ -f "$home/.config/gtk-3.0/gtk.css" ]
+	[ ! -e relative/gtk-3.0 ]
 }
 
 run_wallpaper_recovery_with_existing_feh_case() {
