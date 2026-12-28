@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate DWM-Titus sidebar version badges for Anaconda installer.
+"""Generate DWM-Titus sidebar version badge PNGs.
 
 Creates 160x64 PNG badges with:
   - 'DWM-Titus' in 20pt NotoSans-Bold (rgba(235, 235, 240, 240))

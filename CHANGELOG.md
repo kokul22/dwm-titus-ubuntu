@@ -6,7 +6,7 @@ versions from `config.mk`.
 
 ## [Unreleased]
 
-First release of **dwm-titus for Debian & Ubuntu**, a port of upstream
+First release of **dwm-titus for Ubuntu & Debian**, a port of upstream
 dwm-titus 0.8.0 (synced through upstream `main` at `8e98f59`) to Debian 13 and
 Ubuntu 26.04. Upstream is Fedora-only; its ISO, Kickstart, DNF and RPM parts
 are not used.
@@ -29,8 +29,9 @@ are not used.
   follows `/etc/os-release`. Receipts from earlier builds are normalized on
   read, so an interrupted update can still be recovered after upgrading.
 - Rewrite the README, documentation site, contributor, agent and release docs
-  for Debian & Ubuntu; the desktop updater and agent skills point at this
-  repository instead of the Fedora-only upstream.
+  for Ubuntu & Debian; update GitHub issue/PR templates and
+  `docs/UBUNTU-PORT.md` to match. The desktop updater and agent skills point at
+  this repository instead of the Fedora-only upstream.
 - Release only source archives (no ISO).
 - Remove Fedora installer branding and a stray `.deb` from the tree.
 

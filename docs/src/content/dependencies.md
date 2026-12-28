@@ -7,7 +7,7 @@ eyebrow: Start here
 
 # Dependencies
 
-dwm-titus for Debian & Ubuntu combines **dwm, Quickshell, and Xorg** with
+dwm-titus for Ubuntu & Debian combines **dwm, Quickshell, and Xorg** with
 services for audio, networking, power, authentication, and application
 integration. Supported systems are Debian 13 "trixie" or newer and Ubuntu 25.04
 or newer (developed on 26.04 LTS), plus derivatives that report

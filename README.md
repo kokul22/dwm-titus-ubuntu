@@ -1,6 +1,6 @@
 <div align="center">
   <img alt="dwm-titus logo" src="./assets/branding/ctt-logo.png" />
-  <h1>dwm-titus for Debian &amp; Ubuntu</h1>
+  <h1>dwm-titus for Ubuntu &amp; Debian</h1>
   <p><strong>A fast, focused X11 desktop for Debian and Ubuntu, built for keyboard-driven work.</strong></p>
   <p>
     <a href="./docs/src/content/install.md">Documentation</a> |
@@ -17,7 +17,7 @@ guided installation, and powerful customization. It is designed for people who
 want a responsive keyboard-first workflow without having to assemble every
 part themselves.
 
-**dwm-titus for Debian & Ubuntu** is a port of
+**dwm-titus for Ubuntu & Debian** is a port of
 [Chris Titus Tech's dwm-titus](https://github.com/ChrisTitusTech/dwm-titus),
 which is Fedora-only since v0.7.0. It installs only the desktop environment
 (patched dwm, the Quickshell panel, Control Center and Settings, and the managed
@@ -321,7 +321,7 @@ explicit timesyncd mask. Check with `timedatectl status`.
 
 ## Credits and license
 
-dwm-titus for Debian & Ubuntu is based on
+dwm-titus for Ubuntu & Debian is based on
 [dwm-titus](https://github.com/ChrisTitusTech/dwm-titus) by Chris Titus Tech
 and its contributors, which in turn builds on [dwm](https://dwm.suckless.org/)
 from suckless.org. Desktop features, design and most of the code come from

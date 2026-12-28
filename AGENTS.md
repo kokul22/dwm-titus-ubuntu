@@ -2,7 +2,7 @@
 
 ## Purpose
 
-> **dwm-titus for Debian & Ubuntu.** This fork replaces the upstream Fedora-only
+> **dwm-titus for Ubuntu & Debian.** This fork replaces the upstream Fedora-only
 > platform contract: the supported platforms are Debian 13 (trixie)+ and Ubuntu
 > 25.04+ and their derivatives, using apt/dpkg. ISO, kickstart, compressed-image
 > and RPM packaging are out of scope and removed. Where the text below says

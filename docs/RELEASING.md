@@ -1,6 +1,6 @@
 # Release Checklist
 
-dwm-titus for Debian & Ubuntu publishes a source archive only. Upstream's
+dwm-titus for Ubuntu & Debian publishes a source archive only. Upstream's
 Fedora installer ISOs, Kickstarts and compressed images are not part of this
 port; their procedures remain in the upstream
 [dwm-titus repository](https://github.com/ChrisTitusTech/dwm-titus).

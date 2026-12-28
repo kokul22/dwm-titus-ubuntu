@@ -7,7 +7,7 @@ eyebrow: First session
 
 # Getting Started
 
-> dwm-titus for Debian & Ubuntu is an X11 desktop. These instructions assume a
+> dwm-titus for Ubuntu & Debian is an X11 desktop. These instructions assume a
 > supported Debian 13+ or Ubuntu 25.04+ system installed through `install.sh`.
 
 After installing, the first thing to know: **Super** = the Windows key.

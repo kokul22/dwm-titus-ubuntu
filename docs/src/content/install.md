@@ -1,13 +1,13 @@
 ---
 title: Installation
-description: Install dwm-titus for Debian & Ubuntu onto an existing Debian 13+ or Ubuntu 25.04+ system.
+description: Install dwm-titus for Ubuntu & Debian onto an existing Debian 13+ or Ubuntu 25.04+ system.
 navLabel: Installation
 eyebrow: Start here
 ---
 
 # Installation
 
-> **dwm-titus for Debian & Ubuntu** installs the desktop onto an existing
+> **dwm-titus for Ubuntu & Debian** installs the desktop onto an existing
 > Debian 13 "trixie" (or newer) or Ubuntu 25.04 (or newer) system, including
 > official Ubuntu flavours and derivatives whose `/etc/os-release` reports
 > `ID_LIKE=debian` or `ID_LIKE=ubuntu`. Xorg is required.

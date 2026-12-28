@@ -5,7 +5,7 @@ description: Customize the dwm-titus X11 desktop, including TOML keybindings, th
 
 # dwm-titus
 
-dwm-titus for Debian & Ubuntu is a port of Chris Titus Tech's X11 desktop: patched
+dwm-titus for Ubuntu & Debian is a port of Chris Titus Tech's X11 desktop: patched
 dwm plus a managed Quickshell panel and `dwm-*` helpers. Port:
 https://github.com/kokul22/dwm-titus-ubuntu (upstream:
 https://github.com/ChrisTitusTech/dwm-titus). Route failures ("X is broken",

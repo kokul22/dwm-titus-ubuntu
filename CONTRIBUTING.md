@@ -1,7 +1,7 @@
 # Contributing
 
 Thanks for helping improve dwm-titus. Changes should preserve the small X11
-window-manager core, existing user workflows, and the Debian & Ubuntu desktop
+window-manager core, existing user workflows, and the Ubuntu & Debian desktop
 target. The supported distributions are Debian 13 (trixie) or newer and Ubuntu
 25.04 or newer. This project ports upstream
 [dwm-titus](https://github.com/ChrisTitusTech/dwm-titus), which is Fedora-only.

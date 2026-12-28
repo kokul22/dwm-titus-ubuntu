@@ -25,21 +25,23 @@ body:
       required: true
 
   - type: dropdown
-    id: fedora_release
+    id: distro_release
     attributes:
-      label: Fedora release
+      label: Distribution release
       options:
-        - Fedora 45
-        - Fedora 44
-        - Fedora Rawhide
+        - Ubuntu 26.04 LTS
+        - Ubuntu 25.10
+        - Ubuntu 25.04
+        - Debian 13 (trixie)
+        - Debian/Ubuntu derivative
     validations:
       required: true
 
   - type: input
     id: environment
     attributes:
-      label: Fedora release, architecture, and session
-      placeholder: "Fedora 45, x86_64, X11 via LightDM"
+      label: Release, architecture, and session
+      placeholder: "Ubuntu 26.04 amd64, X11 via GDM"
     validations:
       required: true
 

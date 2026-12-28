@@ -36,18 +36,17 @@ Quickshell). It was developed on Ubuntu 26.04 LTS with GNOME 50/GDM 50.
 | Desktop self-updater tracking upstream GitHub | Tracks branch `main` of the source in `/etc/dwm-titus/source` (defaults to the install checkout; override with `make DWM_SOURCE=…`) |
 | Display manager: LightDM enforced | Existing DM (GDM/SDDM/LightDM) kept; LightDM + Slick Greeter only if none is installed |
 
-Internal identifiers such as the Update Center provider id `fedora` and phase
-ids `fedora-dnf` are kept so the QML and protocol stay compatible with upstream;
-user-facing labels say Ubuntu.
+The Update Center system provider id is now `apt` (phase `apt-upgrade`); earlier
+receipts using `fedora` / `fedora-dnf` are normalized on read so an interrupted
+update can still be recovered after upgrading. User-facing labels follow
+`/etc/os-release`.
 
 ## Limitations
 
-- Many documents in `docs/` and parts of the test suite (`scripts/run-tests`,
-  `scripts/run-tests-podman`, Fedora containers) still describe or assume the
-  upstream Fedora platform. `tests/test-package-provider-policy.sh` and
-  `make check-ubuntu-packages` are ported.
 - Quickshell links against private Qt APIs. Rebuild it after any Qt upgrade or
   release upgrade: `scripts/install-quickshell-ubuntu --force`.
+- Ubuntu 24.04 LTS ships Qt 6.4.2, which is below Quickshell's Qt ≥ 6.6
+  requirement and is not supported.
 - GNOME 50 has no GNOME-on-X11 session, but GDM still launches other X11
   sessions such as dwm.
 
