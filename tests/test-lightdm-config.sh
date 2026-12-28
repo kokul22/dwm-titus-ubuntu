@@ -30,7 +30,6 @@ cmp -s "$work/fedora.expected" "$fedora_stage/etc/lightdm/lightdm.conf"
 grep -Fqx 'xft-dpi=96' "$fedora_stage/etc/lightdm/slick-greeter.conf"
 grep -Fqx 'activate-numlock=false' "$fedora_stage/etc/lightdm/slick-greeter.conf"
 
-
 # install.sh must not point an existing LightDM at a greeter that is not
 # installed (it breaks the login screen and light-locker).
 grep -Fq 'install_optional_package slick-greeter' "$repo/install.sh"
