@@ -8,8 +8,10 @@ asked to upgrade before receiving a fix.
 
 ## Reporting a Vulnerability
 
-Do not open a public issue for a suspected vulnerability. Email
-`contact@christitus.com` with the subject `dwm-titus security report`.
+Do not open a public issue for a suspected vulnerability. Report it privately
+through [GitHub security advisories](https://github.com/kokul22/dwm-titus-ubuntu/security/advisories/new)
+for this repository. Issues that also affect upstream dwm-titus (Fedora) should
+be reported to upstream as described in its own security policy.
 
 Include affected versions or commits, reproduction steps, impact, relevant
 logs, and any proposed mitigation. Do not include credentials, private keys,

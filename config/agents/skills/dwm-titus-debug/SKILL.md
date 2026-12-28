@@ -35,8 +35,8 @@ change itself.
 ## Resources
 
 - Read `references/symptoms.md` for the evidence to collect per symptom.
-- The upstream troubleshooting page is
-  https://dwm.christitus.com/troubleshooting.html; prefer facts from the
+- The troubleshooting guide is
+  https://github.com/kokul22/dwm-titus-ubuntu/blob/main/docs/src/content/troubleshooting.md; prefer facts from the
   installed source when they disagree.
 
 ## Diagnostics
