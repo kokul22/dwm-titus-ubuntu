@@ -60,7 +60,9 @@ ShellRoot {
     env = dict(os.environ, HOME=str(work), XDG_RUNTIME_DIR=str(runtime),
                XDG_CONFIG_HOME=str(work / 'config'), XDG_DATA_HOME=str(work / 'data'),
                QT_QPA_PLATFORM='offscreen', PATH='/usr/bin:/bin')
-    result = subprocess.run(['quickshell', '--no-duplicate', '--path', str(shell / 'shell.qml')],
+    # Resolve Quickshell before narrowing PATH: Ubuntu builds it into /usr/local/bin.
+    quickshell = shutil.which('quickshell') or 'quickshell'
+    result = subprocess.run([quickshell, '--no-duplicate', '--path', str(shell / 'shell.qml')],
                             env=env, text=True, capture_output=True, timeout=15)
     print(result.stdout + result.stderr)
     assert result.returncode == 0 and 'recovery: PASS' in result.stdout + result.stderr

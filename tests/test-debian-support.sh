@@ -39,7 +39,10 @@ printf 'Types: deb\nURIs: https://example.invalid/repo\nSuites: stable\nComponen
 	>"$root/etc/apt/sources.list.d/other.sources"
 
 (
+	# Stubs used by the sourced install.sh function (ShellCheck 0.11 cannot see it).
+	# shellcheck disable=SC2329
 	sudo() { "$@"; }
+	# shellcheck disable=SC2329
 	warn() { printf 'WARN %s\n' "$*" >&2; }
 	export DWM_TEST_MODE=1 DWM_APT_ROOT=$root
 	# shellcheck disable=SC1090
