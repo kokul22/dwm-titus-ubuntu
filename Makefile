@@ -416,6 +416,7 @@ uninstall-files:
 	rm -f "${DESTDIR}${PRIVILEGED_HELPER_DIR}/dwm-initial-update-root"
 	rm -f "${DESTDIR}${PREFIX}/share/dwm-titus/desktop-install.json"
 	rm -f "${DESTDIR}/etc/dwm-titus/source"
+	-rmdir "${DESTDIR}${PRIVILEGED_HELPER_DIR}" "${DESTDIR}${PREFIX}/share/dwm-titus" "${DESTDIR}/etc/dwm-titus" 2>/dev/null
 
 release: all
 	@work="$$(mktemp -d)"; \

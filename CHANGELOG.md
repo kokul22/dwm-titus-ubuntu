@@ -36,6 +36,12 @@ are not used.
 
 ### Fixed
 
+- Install Slick Greeter before pointing an existing LightDM at it. On a
+  Debian system that already used LightDM (lightdm-gtk-greeter), the
+  installer selected the missing `slick-greeter`, so Super+Ctrl+L blanked
+  the screen with no unlock prompt and logging out left no login screen.
+- `make uninstall` removes the now-empty helper and data directories, and the
+  README documents `sudo make uninstall DATADIR=/usr/share`.
 - Let Picom choose its backend per renderer: the copied upstream sample
   config pinned GLX, which froze the panel clock and lost the bar after a
   Quickshell restart on llvmpipe (VMs) and NVIDIA.

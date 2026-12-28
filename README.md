@@ -108,6 +108,24 @@ Every profile includes `gnome-keyring` and `gnome-keyring-pam` for credential
 storage and password-login unlock support. Automatic unlock also requires the display manager's PAM stack to
 load `pam_gnome_keyring.so` and matching account/keyring passwords.
 
+### Uninstall
+
+`install.sh` installs shared data under `/usr/share`, so pass the same
+`DATADIR` when removing the system files:
+
+```bash
+cd ~/dwm-titus-ubuntu
+sudo make uninstall DATADIR=/usr/share
+```
+
+This removes `dwm`, the helper commands in `/usr/local/bin`, the privileged
+helpers, the X session entry, the bundled GTK/Qt themes and cursors, and
+`/etc/dwm-titus/source`. It keeps your user configuration (`~/.config/dwm-titus`,
+`~/.config/quickshell`, and other dotfiles), installed distro packages, and the
+LightDM configuration (`/etc/lightdm/lightdm.conf` is backed up as
+`lightdm.conf.dwm-titus.*.bak` when the installer changes it). Pick another
+session at the login screen afterwards.
+
 ## Dependencies
 
 See [Desktop Dependencies](docs/src/content/dependencies.md) for the
