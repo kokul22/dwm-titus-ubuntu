@@ -36,6 +36,13 @@ are not used.
 
 ### Fixed
 
+- Ubuntu 26.04: crash and hang notifications lost their Force quit and Diagnose
+  buttons because Ubuntu's notify-send AppArmor profile blocks `GetCapabilities`
+  and action signals. The installer now adds a managed
+  `/etc/apparmor.d/local/notify-send` override (never replacing local rules),
+  and uninstall removes it.
+- Autostart test: wait up to 10 seconds for the asynchronous wallpaper helper so
+  the check no longer flakes on slower machines.
 - Build Quickshell under `/var/tmp` instead of `/tmp` on Ubuntu. Ubuntu 26.04
   mounts `/tmp` as a RAM-backed tmpfs, and the 2.5 GB build failed with
   `ar: unable to copy file` on a 6 GB machine. Override with

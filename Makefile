@@ -416,6 +416,12 @@ uninstall-files:
 	rm -f "${DESTDIR}${PRIVILEGED_HELPER_DIR}/dwm-initial-update-root"
 	rm -f "${DESTDIR}${PREFIX}/share/dwm-titus/desktop-install.json"
 	rm -f "${DESTDIR}/etc/dwm-titus/source"
+	if [ -f "${DESTDIR}/etc/apparmor.d/local/notify-send" ] && grep -q '^# Managed by dwm-titus' "${DESTDIR}/etc/apparmor.d/local/notify-send"; then \
+		rm -f "${DESTDIR}/etc/apparmor.d/local/notify-send"; \
+		if [ -z "${DESTDIR}" ] && command -v apparmor_parser >/dev/null 2>&1 && [ -f /etc/apparmor.d/notify-send ]; then \
+			apparmor_parser -r /etc/apparmor.d/notify-send || true; \
+		fi; \
+	fi
 	-rmdir "${DESTDIR}${PRIVILEGED_HELPER_DIR}" "${DESTDIR}${PREFIX}/share/dwm-titus" "${DESTDIR}/etc/dwm-titus" 2>/dev/null
 
 release: all
@@ -686,6 +692,9 @@ check-quickshell-settings-xvfb: all
 check-lightdm-config:
 	tests/test-lightdm-config.sh
 
+check-notify-send-apparmor:
+	tests/test-notify-send-apparmor.sh
+
 check-ubuntu-packages:
 	tests/test-package-provider-policy.sh
 
@@ -892,6 +901,7 @@ check: check-picom check-install-picom-backend check-picom-xvfb
 	$(MAKE) check-test-runner
 	$(MAKE) check-test-runner-podman
 	$(MAKE) check-lightdm-config
+	$(MAKE) check-notify-send-apparmor
 	$(MAKE) release-check
 
 .PHONY: check-install-picom-backend check-update-center check-update-center-terminal check-update-center-window-rule check-quickshell-update-center-model check-quickshell-update-center check-quickshell-update-center-xvfb check-initial-update install-files install-user-files install-system-files clean all check check-desktop-update check-picom check-picom-xvfb check-accessibility check-appearance check-phase5-optional-components check-build-config check-build-deps check-default-apps check-xdg-autostart check-dev-sync-install \
@@ -902,7 +912,7 @@ check: check-picom check-install-picom-backend check-picom-xvfb
 	check-display-profile check-display-setup check-ubuntu-packages check-debian-platform check-format check-install \
 	check-gearlever-install check-herdr-install check-install-manifest check-install-preservation check-lock \
 	check-timesync check-session-guards check-session-migration check-screenshot check-release-helper check-shell check-webapp-launch check-diagnostics check-status check-system-health check-system-management check-quickshell-system-management check-settings \
-	check-quickshell-launcher check-quickshell-controls check-quickshell-audio check-quickshell-controlcenter check-quickshell-power check-quickshell-power-backend check-quickshell-power-model check-quickshell-session-actions check-quickshell-defaults-model check-quickshell-agent-settings check-quickshell-appearance-model check-quickshell-design-system check-quickshell-large-surfaces check-quickshell-large-surfaces-xvfb check-quickshell-panel-menus check-quickshell-panel-settings check-quickshell-command-menu check-quickshell-notifications check-quickshell-tray check-quickshell-health-xvfb check-quickshell-settings-xvfb check-quickshell-settings-responsiveness-xvfb check-quickshell-network check-quickshell-connectivity check-quickshell-qml check-lightdm-config check-terminal check-xvfb-runtime check-keyboard-layout install install-system install-user \
+	check-quickshell-launcher check-quickshell-controls check-quickshell-audio check-quickshell-controlcenter check-quickshell-power check-quickshell-power-backend check-quickshell-power-model check-quickshell-session-actions check-quickshell-defaults-model check-quickshell-agent-settings check-quickshell-appearance-model check-quickshell-design-system check-quickshell-large-surfaces check-quickshell-large-surfaces-xvfb check-quickshell-panel-menus check-quickshell-panel-settings check-quickshell-command-menu check-quickshell-notifications check-quickshell-tray check-quickshell-health-xvfb check-quickshell-settings-xvfb check-quickshell-settings-responsiveness-xvfb check-quickshell-network check-quickshell-connectivity check-quickshell-qml check-lightdm-config check-notify-send-apparmor check-terminal check-xvfb-runtime check-keyboard-layout install install-system install-user \
 	install-cursors install-app-themes check-app-themes native release release-check uninstall uninstall-files
 
 .PHONY: check-clipboard

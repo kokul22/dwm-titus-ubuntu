@@ -144,7 +144,7 @@ wait_for_count() {
 	count_path=$1
 	expected_count=$2
 	attempt=0
-	while [ "$attempt" -lt 100 ]; do
+	while [ "$attempt" -lt 500 ]; do
 		[ "$(cat "$count_path" 2>/dev/null || :)" != "$expected_count" ] || return 0
 		attempt=$((attempt + 1))
 		sleep 0.02

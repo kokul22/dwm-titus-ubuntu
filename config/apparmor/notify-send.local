@@ -1,0 +1,15 @@
+# Managed by dwm-titus. Do not edit; reinstalling dwm-titus rewrites this file.
+# Ubuntu's notify-send AppArmor profile only allows GetServerInformation and
+# Notify, so `notify-send --action`/`--wait` cannot read the server
+# capabilities or receive the click. dwm-titus crash and hang notifications
+# (Force quit, Diagnose with AI) depend on those actions.
+dbus (send)
+    bus=session
+    path=/org/freedesktop/Notifications
+    interface=org.freedesktop.Notifications
+    member={GetCapabilities,CloseNotification},
+dbus (receive)
+    bus=session
+    path=/org/freedesktop/Notifications
+    interface=org.freedesktop.Notifications
+    member={ActionInvoked,NotificationClosed,ActivationToken},

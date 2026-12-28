@@ -960,6 +960,38 @@ if [[ $currentdm == "lightdm" ]]; then
 	fi
 fi
 
+# ── notify-send AppArmor actions (Ubuntu) ────────────────
+# Ubuntu confines notify-send to GetServerInformation and Notify, which makes
+# every `notify-send --action` fall back to a plain notification. Extend the
+# profile through its local include so crash/hang actions keep working.
+install_notify_send_apparmor_override() {
+	local apparmor_dir=${DWM_APPARMOR_DIR:-/etc/apparmor.d}
+	local profile="$apparmor_dir/notify-send"
+	local local_file="$apparmor_dir/local/notify-send"
+	local source_file="$REPO_DIR/config/apparmor/notify-send.local"
+	[ -f "$profile" ] || return 0
+	grep -q 'local/notify-send' "$profile" || return 0
+	if grep -q 'GetCapabilities' "$profile"; then
+		return 0
+	fi
+	if [ -e "$local_file" ] && ! grep -q '^# Managed by dwm-titus' "$local_file" &&
+		grep -qv -e '^[[:space:]]*#' -e '^[[:space:]]*$' "$local_file"; then
+		if grep -q 'GetCapabilities' "$local_file"; then
+			return 0
+		fi
+		warn "$local_file has local changes; notification action buttons may not work. See config/apparmor/notify-send.local."
+		return 0
+	fi
+	info "Allowing notification actions in the notify-send AppArmor profile..."
+	sudo install -Dm644 "$source_file" "$local_file"
+	if command -v apparmor_parser >/dev/null 2>&1 && [ -z "${DWM_APPARMOR_DIR:-}" ]; then
+		sudo apparmor_parser -r "$profile" || warn "Could not reload the notify-send AppArmor profile; it applies after reboot."
+	fi
+	ok "notify-send can use notification actions."
+}
+
+install_notify_send_apparmor_override
+
 # ── Build & Install ──────────────────────────────────────
 cd "$REPO_DIR"
 make clean
