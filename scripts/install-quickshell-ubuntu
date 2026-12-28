@@ -54,7 +54,12 @@ for tool in git cmake ninja pkg-config; do
 	}
 done
 
-work_dir=$(mktemp -d "${TMPDIR:-/tmp}/quickshell-build.XXXXXX")
+# Build on disk, not in /tmp: Ubuntu 26.04 and Debian 13 mount /tmp as a
+# RAM-backed tmpfs (half of RAM by default), and a RelWithDebInfo Quickshell
+# build outgrows it on machines with 8 GB or less ("ar: unable to copy file").
+build_root=${QUICKSHELL_BUILD_DIR:-/var/tmp}
+[[ -d $build_root && -w $build_root ]] || build_root=${TMPDIR:-/tmp}
+work_dir=$(mktemp -d "$build_root/quickshell-build.XXXXXX")
 trap 'rm -rf "$work_dir"' EXIT
 
 printf 'Fetching Quickshell %s...\n' "$QUICKSHELL_REF"

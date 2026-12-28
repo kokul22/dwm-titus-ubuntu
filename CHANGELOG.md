@@ -36,6 +36,10 @@ are not used.
 
 ### Fixed
 
+- Build Quickshell under `/var/tmp` instead of `/tmp` on Ubuntu. Ubuntu 26.04
+  mounts `/tmp` as a RAM-backed tmpfs, and the 2.5 GB build failed with
+  `ar: unable to copy file` on a 6 GB machine. Override with
+  `QUICKSHELL_BUILD_DIR`.
 - Install Slick Greeter before pointing an existing LightDM at it. On a
   Debian system that already used LightDM (lightdm-gtk-greeter), the
   installer selected the missing `slick-greeter`, so Super+Ctrl+L blanked
