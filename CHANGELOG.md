@@ -36,6 +36,9 @@ are not used.
 
 ### Fixed
 
+- Update Center tests no longer write fixture rows (a fake `z` package) into
+  the real `~/.cache/dwm-titus/update-center.json`. The relative
+  `XDG_CACHE_HOME` case now runs with a scratch `HOME`.
 - Ubuntu 26.04: System Management bounds its helper commands with GNU
   `gnutimeout` when present. Ubuntu's default uutils `timeout` 0.10 leaves
   forked descendants running after the deadline.

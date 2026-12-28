@@ -391,7 +391,12 @@ class CacheTests(unittest.TestCase):
         import io
         output = io.StringIO()
         globals_ = self.api["main"].__globals__
-        with patch.dict(os.environ, {"XDG_CACHE_HOME": "relative-cache-must-not-exist"}), \
+        # A relative XDG_CACHE_HOME falls back to ~/.cache, so point HOME at a
+        # scratch directory to keep fixture rows out of the real user cache.
+        home = workspace()
+        self.addCleanup(home.cleanup)
+        with patch.dict(os.environ, {"XDG_CACHE_HOME": "relative-cache-must-not-exist",
+                                     "HOME": home.name}), \
                 patch.dict(globals_, {"require_debian_family": lambda: None, "scan_apt": lambda: self.good}), \
                 contextlib.redirect_stdout(output):
             self.assertEqual(self.api["main"](["snapshot", "--force"]), 0)
