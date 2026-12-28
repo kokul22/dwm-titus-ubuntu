@@ -6,6 +6,8 @@ versions from `config.mk`.
 
 ## [Unreleased]
 
+## [0.8.0-ubuntu.1] - 2026-12-29
+
 First release of **dwm-titus for Ubuntu & Debian**, a port of upstream
 dwm-titus 0.8.0 (synced through upstream `main` at `8e98f59`) to Debian 13 and
 Ubuntu 26.04. Upstream is Fedora-only; its ISO, Kickstart, DNF and RPM parts
