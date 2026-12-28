@@ -46,6 +46,11 @@ are not used.
   the screen with no unlock prompt and logging out left no login screen.
 - `make uninstall` removes the now-empty helper and data directories, and the
   README documents `sudo make uninstall DATADIR=/usr/share`.
+- Launch the AI and X web apps (Super+A, Super+Shift+A, Super+Shift+X) with
+  Chromium as well as Helium, Google Chrome or Brave; Debian and Ubuntu ship
+  Chromium, not Helium.
+- Ignore a relative `XDG_CONFIG_HOME` when writing GTK CSD overrides instead
+  of creating a stray `relative/gtk-3.0` directory.
 - Let Picom choose its backend per renderer: the copied upstream sample
   config pinned GLX, which froze the panel clock and lost the bar after a
   Quickshell restart on llvmpipe (VMs) and NVIDIA.
