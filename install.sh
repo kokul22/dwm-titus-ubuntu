@@ -938,10 +938,26 @@ else
 fi
 
 # ── LightDM greeter config ───────────────────────────────
+slick_greeter_installed() {
+	[ -e "${DWM_XGREETERS_DIR:-/usr/share/xgreeters}/slick-greeter.desktop" ]
+}
+
 if [[ $currentdm == "lightdm" ]]; then
-	info "Deploying LightDM Slick Greeter config..."
-	install_lightdm_config
-	ok "LightDM config deployed."
+	# The deployed lightdm.conf selects slick-greeter. An existing LightDM
+	# (for example Debian's default lightdm-gtk-greeter) may not have it, and
+	# pointing LightDM at a missing greeter breaks both the login screen and
+	# light-locker (Super+Ctrl+L blanks the screen with no unlock prompt).
+	if ! slick_greeter_installed; then
+		info "Installing Slick Greeter for LightDM..."
+		install_optional_package slick-greeter || true
+	fi
+	if slick_greeter_installed; then
+		info "Deploying LightDM Slick Greeter config..."
+		install_lightdm_config
+		ok "LightDM config deployed."
+	else
+		warn "Slick Greeter is unavailable; leaving the existing LightDM greeter configuration unchanged."
+	fi
 fi
 
 # ── Build & Install ──────────────────────────────────────
