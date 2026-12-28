@@ -36,6 +36,9 @@ are not used.
 
 ### Fixed
 
+- Ubuntu: web-app hotkeys (ChatGPT, Gemini, X) now find the Chromium snap
+  through its `chromium_chromium.desktop` entry. Only the `/snap/bin` launcher
+  behind the entry's `env` assignments is accepted.
 - Ubuntu 26.04: crash and hang notifications lost their Force quit and Diagnose
   buttons because Ubuntu's notify-send AppArmor profile blocks `GetCapabilities`
   and action signals. The installer now adds a managed

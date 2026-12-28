@@ -120,6 +120,31 @@ grep -Fqx -- '--app=https://chromium.example' "$work/browser.log"
 DWM_TEST_BROWSER_DESKTOP=chromium.desktop run_webapp https://default-chromium.example
 grep -Fqx -- '--app=https://default-chromium.example' "$work/browser.log"
 mv "$work/home/.local/share/applications/chromium.desktop" "$work/home/.local/share/applications/unused.desktop"
+
+# Ubuntu's Chromium snap entry wraps the launcher in `env VAR=value`.
+mkdir -p "$work/snap-apps" "$work/snap-bin"
+cp "$work/bin/test-browser" "$work/snap-bin/chromium"
+cat >"$work/snap-apps/chromium_chromium.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Chromium
+Exec=env BAMF_DESKTOP_FILE_HINT=/var/lib/snapd/desktop/applications/chromium_chromium.desktop $work/snap-bin/chromium %U
+EOF
+export DWM_SNAP_APPLICATIONS_DIR="$work/snap-apps" DWM_SNAP_BIN_DIR="$work/snap-bin"
+DWM_TEST_BROWSER_DESKTOP=firefox_firefox.desktop run_webapp https://snap-chromium.example
+grep -Fqx -- '--app=https://snap-chromium.example' "$work/browser.log"
+DWM_TEST_BROWSER_DESKTOP=chromium_chromium.desktop run_webapp https://snap-default.example
+grep -Fqx -- '--app=https://snap-default.example' "$work/browser.log"
+# Only the snap launcher directory is trusted after the env assignments.
+sed -i "s|$work/snap-bin/chromium|$work/not-snap/chromium|" "$work/snap-apps/chromium_chromium.desktop"
+if DWM_TEST_BROWSER_DESKTOP=chromium_chromium.desktop \
+	run_webapp https://snap-escape.example 2>"$work/snap.err"; then
+	printf 'webapp-launch accepted a non-snap launcher behind env.\n' >&2
+	exit 1
+fi
+grep -Fq 'unsupported snap browser Exec line' "$work/snap.err"
+rm -rf "$work/snap-apps"
+
 system_chromium=0
 for candidate in helium chromium google-chrome brave-browser; do
 	[[ -f /usr/share/applications/$candidate.desktop ]] && system_chromium=1

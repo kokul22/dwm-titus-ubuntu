@@ -47,12 +47,32 @@ find_browser_exec() {
 	for desktop_file in \
 		"$HOME/.local/share/applications/$browser" \
 		"$HOME/.nix-profile/share/applications/$browser" \
-		"/usr/share/applications/$browser"; do
+		"/usr/share/applications/$browser" \
+		"${DWM_SNAP_APPLICATIONS_DIR:-/var/lib/snapd/desktop/applications}/$browser"; do
 		[[ -f $desktop_file ]] || continue
 		exec_line=$(grep -m 1 '^Exec=' "$desktop_file" || true)
 		[[ -n $exec_line ]] || continue
 		if ! exec_path=$(parse_exec_path "$exec_line"); then
 			printf '%s: unsupported browser Exec line in %s\n' \
+				"${0##*/}" "$desktop_file" >&2
+			return 1
+		fi
+		# Ubuntu ships Chromium as a snap whose entry runs
+		# `env BAMF_DESKTOP_FILE_HINT=... /snap/bin/chromium %U`. Skip the
+		# environment assignments and accept only the /snap/bin launcher.
+		if [[ ${exec_path##*/} == env && $desktop_file == "${DWM_SNAP_APPLICATIONS_DIR:-/var/lib/snapd/desktop/applications}"/* ]]; then
+			exec_line=${exec_line#Exec=}
+			exec_line=${exec_line#"${exec_line%%[![:space:]]*}"}
+			exec_line=${exec_line#env}
+			while exec_line=${exec_line#"${exec_line%%[![:space:]]*}"} &&
+				[[ $exec_line =~ ^[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]] ]]; do
+				exec_line=${exec_line#"${BASH_REMATCH[0]}"}
+			done
+			if exec_path=$(parse_exec_path "Exec=$exec_line") && [[ $exec_path == "${DWM_SNAP_BIN_DIR:-/snap/bin}"/* ]]; then
+				printf '%s\n' "$exec_path"
+				return 0
+			fi
+			printf '%s: unsupported snap browser Exec line in %s\n' \
 				"${0##*/}" "$desktop_file" >&2
 			return 1
 		fi
@@ -104,9 +124,10 @@ case $browser in
 google-chrome* | chromium* | brave-* | microsoft-edge* | opera* | vivaldi* | helium-browser*) ;;
 *)
 	# --app needs a Chromium-family browser. Debian and Ubuntu package
-	# Chromium (chromium.desktop); Google Chrome and Brave ship .deb files.
+	# Chromium (chromium.desktop, or the chromium_chromium.desktop snap on
+	# Ubuntu); Google Chrome and Brave ship .deb files.
 	browser=
-	for candidate in helium.desktop chromium.desktop google-chrome.desktop brave-browser.desktop; do
+	for candidate in helium.desktop chromium.desktop chromium_chromium.desktop google-chrome.desktop brave-browser.desktop; do
 		if browser=$candidate && find_browser_exec >/dev/null 2>&1; then
 			break
 		fi
