@@ -36,6 +36,9 @@ are not used.
 
 ### Fixed
 
+- Ubuntu 26.04: System Management bounds its helper commands with GNU
+  `gnutimeout` when present. Ubuntu's default uutils `timeout` 0.10 leaves
+  forked descendants running after the deadline.
 - Ubuntu: web-app hotkeys (ChatGPT, Gemini, X) now find the Chromium snap
   through its `chromium_chromium.desktop` entry. Only the `/snap/bin` launcher
   behind the entry's `env` assignments is accepted.

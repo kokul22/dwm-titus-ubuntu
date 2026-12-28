@@ -753,7 +753,7 @@ class ScreenLockTests(unittest.TestCase):
         popen = subprocess.Popen
         children = []
         def launch(command, **options):
-            self.assertEqual(command, ["/usr/bin/timeout", "--signal=TERM", "--kill-after=1", "10",
+            self.assertEqual(command, [provider.TIMEOUT_COMMAND, "--signal=TERM", "--kill-after=1", "10",
                 str(REPO / "scripts/dwm-quickshell-controlcenter"), "power-lock-snapshot"])
             self.assertEqual(options["env"]["DISPLAY"], ":fixture")
             self.assertEqual(options["env"]["LC_ALL"], "C")
@@ -982,7 +982,7 @@ class FilesystemProcessTests(unittest.TestCase):
     def source(self, mode="success", *arguments, signal_number=None, expect_cleanup=True):
         popen, processes = subprocess.Popen, []
         def launch(command, **options):
-            self.assertEqual(command, ["/usr/bin/timeout", "--signal=TERM", "--kill-after=1", "3"] + self.source_command)
+            self.assertEqual(command, [provider.TIMEOUT_COMMAND, "--signal=TERM", "--kill-after=1", "3"] + self.source_command)
             self.assertEqual(options["env"], {"PATH": "/usr/bin:/bin", "LANG": "C", "LC_ALL": "C"})
             self.assertEqual(options["stdin"], subprocess.DEVNULL)
             self.assertTrue(options["start_new_session"])
@@ -3107,7 +3107,7 @@ class LocaleEnumerationTests(unittest.TestCase):
         processes = []
 
         def launch(command, **options):
-            self.assertEqual(command, ["/usr/bin/timeout", "--signal=TERM",
+            self.assertEqual(command, [provider.TIMEOUT_COMMAND, "--signal=TERM",
                 "--kill-after=1", "3", "/usr/bin/locale", "-a"])
             self.assertEqual(options["env"], {"PATH": "/usr/bin:/bin", "LANG": "C", "LC_ALL": "C"})
             self.assertTrue(options["start_new_session"])
@@ -3340,7 +3340,7 @@ class LocaleEnumerationTests(unittest.TestCase):
                     # known supervisor and its group are still running.
                     try:
                         command = pathlib.Path(f"/proc/{supervisor}/cmdline").read_bytes()
-                        if command.startswith(b"/usr/bin/timeout\0"):
+                        if command.startswith(provider.TIMEOUT_COMMAND.encode() + b"\0"):
                             os.killpg(supervisor, signal.SIGKILL)
                     except (FileNotFoundError, ProcessLookupError):
                         pass
@@ -3353,7 +3353,7 @@ class DelegatedToolTests(unittest.TestCase):
     def selection(self, program="import os; os.write(1, b'kitty\\n')", *, mode=None, signal_number=None):
         popen, processes = subprocess.Popen, []
         def launch(command, **options):
-            self.assertEqual(command, ["/usr/bin/timeout", "--signal=TERM", "--kill-after=1", "3",
+            self.assertEqual(command, [provider.TIMEOUT_COMMAND, "--signal=TERM", "--kill-after=1", "3",
                 "/usr/bin/bash", "/usr/local/bin/dwm-terminal", "--print-command"])
             self.assertEqual(options["env"], self.environment)
             self.assertTrue(options["start_new_session"])

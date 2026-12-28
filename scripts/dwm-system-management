@@ -28,6 +28,12 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from typing import Callable, Iterable, Iterator, Mapping, Protocol, Sequence
 
+# Ubuntu 26.04 makes /usr/bin/timeout the uutils implementation, which leaves
+# descendants of the timed command running when it gives up. gnu-coreutils is
+# always installed alongside it, so use GNU timeout to bound the whole group.
+TIMEOUT_COMMAND = ("/usr/bin/gnutimeout" if os.access("/usr/bin/gnutimeout", os.X_OK)
+                   else "/usr/bin/timeout")
+
 
 PROTOCOL_MAJOR = 1
 PROTOCOL_MINOR = 0
@@ -2505,7 +2511,7 @@ def read_locale_choices() -> tuple[str, ...]:
             # The independent timeout also bounds the fixed command if this
             # collector is killed before its finally block can execute. Avoid
             # Python preexec_fn callbacks in a process that can also use GIO.
-            process = subprocess.Popen(["/usr/bin/timeout", "--signal=TERM",
+            process = subprocess.Popen([TIMEOUT_COMMAND, "--signal=TERM",
                 "--kill-after=1", "3", "/usr/bin/locale", "-a"],
                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                 start_new_session=True, env={"PATH": "/usr/bin:/bin", "LANG": "C", "LC_ALL": "C"})
@@ -2660,7 +2666,7 @@ def read_information_process(kind: str) -> FilesystemInformation | InformationSt
             deadline = time.monotonic() + duration
             check_deadline()
             try:
-                process = subprocess.Popen(["/usr/bin/timeout", "--signal=TERM", "--kill-after=1", str(duration)] + command,
+                process = subprocess.Popen([TIMEOUT_COMMAND, "--signal=TERM", "--kill-after=1", str(duration)] + command,
                     stdin=subprocess.DEVNULL,
                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True,
                     env=environment)
@@ -2806,7 +2812,7 @@ def read_terminal_selection(helper: str, environment: Mapping[str, str]) -> str:
         # A fixed interpreter avoids resolving the helper's env shebang through
         # the user's PATH. The helper only prints its selected command identity.
         check_deadline()
-        process = subprocess.Popen(["/usr/bin/timeout", "--signal=TERM", "--kill-after=1", "3",
+        process = subprocess.Popen([TIMEOUT_COMMAND, "--signal=TERM", "--kill-after=1", "3",
             "/usr/bin/bash", helper, "--print-command"], stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True, env=dict(environment))
         output, received = bytearray(), 0
