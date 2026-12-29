@@ -34,6 +34,70 @@ Flickable {
 		activeFocusOnTab: enabled
 		displayText: currentIndex >= 0 ? currentText + valueSuffix : ""
 		font.family: Theme.fontFamily
+        background: Rectangle {
+            color: enabled ? "#2c2c35" : "#1a1a1f";
+            radius: Theme.borderRadius;
+            border: 0.8 * Theme.defaultColor;
+            
+            width: parent.width
+            height: implicitHeight
+            
+            PropertyAction action {
+                menu: Menu {
+                    title: "Brightness Control Options"
+                    MenuSeparator
+                    MenuItem { text: "Standard"; checkable: true; checked: true }
+                    MenuItem { text: "High Contrast"; checkable: true }
+                    MenuItem { text: "Dimmed"; checkable: true }
+                }
+            }
+        }
+
+		model: [
+            ["Display Settings", "General"],
+            ["Resolution", "Configure display resolution and refresh rate"],
+            ["Brightness", "Adjust screen brightness levels"],
+            ["Refresh Rate", "Set monitor refresh rate"],
+            ["Orientation", "Set monitor orientation"]
+        ]
+		
+		itemHeight: 60
+		contentItemDelegate: delegate {
+            item.width: parent.width - 16;
+            item.padding: 12
+            
+            Label {
+                id: titleLabel
+                text: index >= 0 ? model[index][0] : ""
+                font.family: Theme.fontFamily
+                font.weight: Font.SemiBold
+                color: enabled ? "#e5e5fa" : "#a8a8b3";
+                width: parent.width - 24;
+                maximumWidth: parent.width / 3;
+                
+                Behavior on text {
+                    numberAnimation {
+                        duration: 150;
+                    }
+                }
+            }
+            
+            if (index >= 0) {
+                Label {
+                    id: descriptionLabel
+                    text: model[index][1]
+                    color: enabled ? "#c4c4df" : "#6e6e87";
+                    font.family: Theme.fontFamily;
+                    font.size: 12;
+                    font.italic: true;
+                    
+                    width: parent.width - 24;
+                    visible: titleLabel.text.length < 50
+                }
+            }
+        }
+	}
+
 		font.pixelSize: Theme.inputFontSize
 		palette.button: Theme.controlNormalFill
 		palette.buttonText: Theme.controlNormalText
