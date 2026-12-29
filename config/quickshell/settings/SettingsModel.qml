@@ -46,6 +46,13 @@ Scope {
     property string displayBaseline: ""
     property bool displayRefreshPending: false
     readonly property bool displayActionBusy: displayActionProcess.running
+    property var brightnessDevices: []
+    property string brightnessState: "idle"
+    property string brightnessMessage: ""
+    property bool brightnessRefreshPending: false
+    property string brightnessPendingDevice: ""
+    property int brightnessPendingRaw: -1
+    readonly property bool brightnessBusy: brightnessSetProcess.running
     property var inputDevices: []
     property var inputSettings: []
     property var inputUnsupported: []
@@ -76,7 +83,7 @@ Scope {
         && root.displayLayoutKey(root.displayOutputs) !== root.displayBaseline
 
     readonly property var sections: [
-        { "id": "displays", "label": "Displays", "description": "Resolution, refresh rate, and layouts" },
+        { "id": "displays", "label": "Displays", "description": "Brightness, resolution, refresh rate, and layouts" },
         { "id": "input", "label": "Input", "description": "Keyboard, pointer, and touchpad" },
         { "id": "network", "label": "Network", "description": "Connections and VPN providers" },
         { "id": "bluetooth", "label": "Bluetooth", "description": "Adapters and devices" },
@@ -643,6 +650,7 @@ Scope {
     function refreshDisplays() {
         if (!root.visible) return;
         root.refreshAutomaticDisplays();
+        root.refreshBrightness();
         if (displayDiscoverProcess.running) {
             root.displayRefreshPending = true;
             return;
@@ -1072,6 +1080,134 @@ Scope {
 				root.closeRollbackPending = false;
 				root.revertPreview();
 			}
+        }
+    }
+
+    function parseBrightness(text) {
+        const devices = [];
+        for (const rawLine of text.trim().split("\n")) {
+            const line = rawLine.trim();
+            if (!line) continue;
+            const fields = line.split(",");
+            if (fields.length < 5 || fields[1] !== "backlight") continue;
+            const name = fields[0];
+            if (!/^[A-Za-z0-9._-]+$/.test(name)) continue;
+            const current = Number(fields[2]);
+            const max = Number(fields[4]);
+            if (!Number.isFinite(current) || !Number.isFinite(max) || max <= 0) continue;
+            const clampedCurrent = Math.max(0, Math.min(max, Math.round(current)));
+            const percent = Math.max(0, Math.min(100, Math.round(clampedCurrent * 100 / max)));
+            devices.push({
+                "name": name,
+                "current": clampedCurrent,
+                "max": Math.round(max),
+                "percent": percent
+            });
+        }
+        root.brightnessDevices = devices;
+        root.brightnessState = devices.length > 0 ? "ready" : "unavailable";
+    }
+
+    function refreshBrightness() {
+        if (!root.visible) return;
+        if (brightnessDiscoverProcess.running) {
+            root.brightnessRefreshPending = true;
+            return;
+        }
+        root.brightnessState = "loading";
+        brightnessDiscoverProcess.running = true;
+        root.brightnessRefreshPending = false;
+    }
+
+    function applyBrightnessRaw(deviceName, raw) {
+        if (!/^[A-Za-z0-9._-]+$/.test(deviceName) || !Number.isFinite(raw) || raw < 1) return;
+        const value = Math.round(raw);
+        if (brightnessSetProcess.running) {
+            root.brightnessPendingDevice = deviceName;
+            root.brightnessPendingRaw = value;
+            return;
+        }
+        root.brightnessMessage = "";
+        brightnessSetProcess.command = [
+            "sh", "-c",
+            "dev=$1; raw=$2; "
+                + "case \"$dev\" in ''|*[!A-Za-z0-9._-]*) printf '%s\\n' 'Invalid backlight device' >&2; exit 2 ;; esac; "
+                + "case \"$raw\" in ''|*[!0-9]*) printf '%s\\n' 'Invalid brightness value' >&2; exit 2 ;; esac; "
+                + "if command -v gdbus >/dev/null 2>&1 && "
+                + "gdbus call --system --dest org.freedesktop.login1 "
+                + "--object-path /org/freedesktop/login1/session/auto "
+                + "--method org.freedesktop.login1.Session.SetBrightness "
+                + "backlight \"$dev\" \"$raw\" >/dev/null 2>&1; then exit 0; fi; "
+                + "if command -v brightnessctl >/dev/null 2>&1; then exec brightnessctl -q -d \"$dev\" set \"$raw\"; fi; "
+                + "printf '%s\\n' 'No supported brightness backend found' >&2; exit 1",
+            "dwm-brightness", deviceName, String(value)
+        ];
+        brightnessSetProcess.running = true;
+    }
+
+    function setBrightnessPercent(deviceName, percent) {
+        const device = root.brightnessDevices.find(function(item) { return item.name === deviceName; });
+        if (!device) return;
+        const clampedPercent = Math.max(1, Math.min(100, Math.round(percent)));
+        const raw = Math.max(1, Math.min(device.max, Math.round(device.max * clampedPercent / 100)));
+        root.applyBrightnessRaw(device.name, raw);
+    }
+
+    Process {
+        id: brightnessDiscoverProcess
+        command: [
+            "sh", "-c",
+            "if command -v brightnessctl >/dev/null 2>&1; then "
+                + "brightnessctl -m -c backlight info 2>/dev/null || true; "
+                + "else for d in /sys/class/backlight/*; do "
+                + "[ -d \"$d\" ] || continue; name=${d##*/}; "
+                + "cur=$(cat \"$d/brightness\" 2>/dev/null) || continue; "
+                + "max=$(cat \"$d/max_brightness\" 2>/dev/null) || continue; "
+                + "case \"$cur:$max\" in *[!:0-9]*|:*|*:) continue ;; esac; "
+                + "[ \"$max\" -gt 0 ] || continue; "
+                + "pct=$(( (cur * 100 + max / 2) / max )); "
+                + "printf '%s,backlight,%s,%s%%,%s\\n' \"$name\" \"$cur\" \"$pct\" \"$max\"; "
+                + "done; fi"
+        ]
+        running: false
+        stdout: StdioCollector { onStreamFinished: root.parseBrightness(this.text) }
+        stderr: StdioCollector {
+            onStreamFinished: {
+                const error = this.text.trim();
+                if (error) root.brightnessMessage = error;
+            }
+        }
+        onRunningChanged: {
+            if (!running && root.brightnessRefreshPending && root.visible) {
+                Qt.callLater(function() {
+                    if (root.visible && !brightnessDiscoverProcess.running)
+                        root.refreshBrightness();
+                });
+            }
+        }
+    }
+
+    Process {
+        id: brightnessSetProcess
+        running: false
+        stderr: StdioCollector {
+            onStreamFinished: {
+                const error = this.text.trim();
+                if (error) root.brightnessMessage = error;
+            }
+        }
+        onRunningChanged: {
+            if (!running) {
+                if (root.brightnessPendingDevice && root.brightnessPendingRaw >= 1) {
+                    const nextDevice = root.brightnessPendingDevice;
+                    const nextRaw = root.brightnessPendingRaw;
+                    root.brightnessPendingDevice = "";
+                    root.brightnessPendingRaw = -1;
+                    Qt.callLater(function() { root.applyBrightnessRaw(nextDevice, nextRaw); });
+                } else if (root.visible) {
+                    root.refreshBrightness();
+                }
+            }
         }
     }
 

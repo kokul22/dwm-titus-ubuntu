@@ -34,70 +34,6 @@ Flickable {
 		activeFocusOnTab: enabled
 		displayText: currentIndex >= 0 ? currentText + valueSuffix : ""
 		font.family: Theme.fontFamily
-        background: Rectangle {
-            color: enabled ? "#2c2c35" : "#1a1a1f";
-            radius: Theme.borderRadius;
-            border: 0.8 * Theme.defaultColor;
-            
-            width: parent.width
-            height: implicitHeight
-            
-            PropertyAction action {
-                menu: Menu {
-                    title: "Brightness Control Options"
-                    MenuSeparator
-                    MenuItem { text: "Standard"; checkable: true; checked: true }
-                    MenuItem { text: "High Contrast"; checkable: true }
-                    MenuItem { text: "Dimmed"; checkable: true }
-                }
-            }
-        }
-
-		model: [
-            ["Display Settings", "General"],
-            ["Resolution", "Configure display resolution and refresh rate"],
-            ["Brightness", "Adjust screen brightness levels"],
-            ["Refresh Rate", "Set monitor refresh rate"],
-            ["Orientation", "Set monitor orientation"]
-        ]
-		
-		itemHeight: 60
-		contentItemDelegate: delegate {
-            item.width: parent.width - 16;
-            item.padding: 12
-            
-            Label {
-                id: titleLabel
-                text: index >= 0 ? model[index][0] : ""
-                font.family: Theme.fontFamily
-                font.weight: Font.SemiBold
-                color: enabled ? "#e5e5fa" : "#a8a8b3";
-                width: parent.width - 24;
-                maximumWidth: parent.width / 3;
-                
-                Behavior on text {
-                    numberAnimation {
-                        duration: 150;
-                    }
-                }
-            }
-            
-            if (index >= 0) {
-                Label {
-                    id: descriptionLabel
-                    text: model[index][1]
-                    color: enabled ? "#c4c4df" : "#6e6e87";
-                    font.family: Theme.fontFamily;
-                    font.size: 12;
-                    font.italic: true;
-                    
-                    width: parent.width - 24;
-                    visible: titleLabel.text.length < 50
-                }
-            }
-        }
-	}
-
 		font.pixelSize: Theme.inputFontSize
 		palette.button: Theme.controlNormalFill
 		palette.buttonText: Theme.controlNormalText
@@ -133,6 +69,93 @@ Flickable {
         id: contentColumn
         width: root.width
         spacing: Theme.spacingLg
+
+        ColumnLayout {
+            id: brightnessSection
+            objectName: "brightnessSection"
+            Layout.fillWidth: true
+            spacing: Theme.spacingSm
+            visible: (root.settingsModel.brightnessDevices || []).length > 0
+                || (root.settingsModel.brightnessMessage || "").length > 0
+
+            RowLayout {
+                Layout.fillWidth: true
+
+                SectionLabel {
+                    Layout.fillWidth: true
+                    label: "Brightness"
+                }
+
+                ShellButton {
+                    label: "Refresh"
+                    enabled: root.settingsModel.brightnessState !== "loading"
+                    onActivated: root.settingsModel.refreshBrightness()
+                }
+            }
+
+            UiText {
+                Layout.fillWidth: true
+                visible: (root.settingsModel.brightnessMessage || "").length > 0
+                text: root.settingsModel.brightnessMessage || ""
+                color: Theme.danger
+                wrapMode: Text.WordWrap
+            }
+
+            Repeater {
+                model: root.settingsModel.brightnessDevices || []
+                delegate: Rectangle {
+                    id: brightnessCard
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: brightnessContent.implicitHeight + Theme.spacingSm * 2
+                    color: Theme.controlNormalFill
+                    border.color: Theme.controlNormalBorder
+                    border.width: Theme.controlBorderWidth
+                    radius: Theme.largeSurfaceCardRadius
+
+                    ColumnLayout {
+                        id: brightnessContent
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.margins: Theme.spacingSm
+                        spacing: Theme.tightSpacing
+
+                        RowLayout {
+                            Layout.fillWidth: true
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: brightnessCard.modelData.name
+                                color: Theme.textStrong
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.bodyFontSize
+                                font.bold: true
+                                elide: Text.ElideRight
+                            }
+
+                            Text {
+                                text: Math.round(brightnessSlider.liveValue) + "%"
+                                color: Theme.textMuted
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.bodyFontSize
+                            }
+                        }
+
+                        PanelSlider {
+                            id: brightnessSlider
+                            Layout.fillWidth: true
+                            minimum: 1
+                            maximum: 100
+                            step: 5
+                            value: Math.max(1, Math.min(100, brightnessCard.modelData.percent))
+                            Accessible.name: "Brightness for " + brightnessCard.modelData.name
+                            onValueCommitted: value => root.settingsModel.setBrightnessPercent(brightnessCard.modelData.name, value)
+                        }
+                    }
+                }
+            }
+        }
 
         Text {
             visible: root.systemBatteryPresent
